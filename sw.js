@@ -1,5 +1,5 @@
 /* Pill Reminderz — offline app-shell service worker */
-const CACHE = 'pillreminderz-v2';
+const CACHE = 'pillreminderz-v3';
 const ASSETS = [
   './',
   './index.html',

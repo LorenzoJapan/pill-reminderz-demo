@@ -3,7 +3,7 @@
 **A patient-facing SMART on FHIR medication reminder & adherence app.**
 Reminders follow the Universal Medication Schedule (IOM). Doses are confirmed by **touch or voice**, by the **patient or a linked family member**, and adherence can be shared as a report with a physician of the patient's choice.
 
-> **Status:** Working front-end prototype (installable PWA) · Data schema v4
+> **Status:** Working front-end prototype (installable PWA) · v0.6 · Data schema v4
 > **Last updated:** June 2026
 > **Audience:** internal review & hands-on testing
 
@@ -30,7 +30,7 @@ The whole app is one loop: **get the meds → remind → verify → report.**
 
 - **Connect & reconcile** — a simulated SMART on FHIR sign-in pulls an active medication list (RxNorm-coded sample data), then the patient confirms what they're taking and adjusts times.
 - **Remind on a universal schedule** — every medicine is scheduled to one of the four Universal Medication Schedule (UMS) intervals: **morning, noon, evening, bedtime.**
-- **Verify by time period** — instead of confirming pills one by one, the patient (or family) confirms a whole time period at once: *"I took them all."* If everything is in one period, it's a single confirmation; if spread across periods, each period is confirmed separately.
+- **Verify by time period** — the app asks **"Did you take all your morning/noon/evening/bedtime medicines?"** *Yes* confirms the whole period in one tap; *No / "I missed some"* opens a picker where the patient or family chooses exactly which ones were **not** taken (the rest are recorded as taken). If a period has only one medicine, it's a simple yes/no.
 - **Touch or voice** — every confirmation can be a large-button tap **or** a spoken *"I took them."* The alarm reads the reminder aloud and listens hands-free.
 - **Family awareness** — a linked caregiver can confirm doses remotely and is alerted after a configurable delay (default 30 min) if a dose isn't confirmed.
 - **Adherence & sharing** — a dashboard shows taking rate, on-time rate, a daily heat calendar, and per-medication breakdown. The patient can generate a PDF + FHIR Bundle report and authorize sharing it with a chosen physician.
@@ -41,7 +41,7 @@ The whole app is one loop: **get the meds → remind → verify → report.**
 
 | Pillar | What's implemented |
 |---|---|
-| **1. Two-way confirmation** | Large **I took them all / Later / Skip** actions per time period, plus voice. Re-prompts and escalates if there's no response. Records who confirmed, when, and how (touch vs voice). |
+| **1. Two-way confirmation** | Asks **"Did you take all of them?"** per time period — **Yes** confirms all; **No** lets the patient or family pick which were missed (by tap or voice); plus **Later**. Re-prompts and escalates if there's no response. Records who confirmed, when, and how (touch vs voice). |
 | **2. Caregiver connectivity** | Patient/Family mode switch; caregiver can confirm remotely; missed-dose alert banner; configurable escalation delay (15/30/45/60 min); shared adherence view. |
 | **3. Personalized, adaptive reminders** | Detects when a period is consistently taken late and offers to move the reminder; per-period context tips ("Best taken with breakfast"); urgency-aware tone for overdue doses. |
 | **4. Multi-modal interaction** | Visual (large type, color cues), audio (spoken reminders + spoken alarm), and haptic (device vibration on the alarm). |
@@ -142,7 +142,7 @@ Key points reflected in that language:
 - **"Connect to your provider" is simulated** — it does not contact a real EHR. The medication list is sample data.
 - **Data is local to the device** (`localStorage`); there is no server, account, or sync.
 - **Reminders fire only while the app is open/active.** Reliable background alarms require a native build.
-- **Voice** uses the browser Web Speech API — works in Safari/Chrome/Edge, not Firefox (touch always works). Browser speech recognition is cloud-based.
+- **Voice** uses the browser Web Speech API. It works in desktop Chrome/Edge and in **Safari on iPhone when the site is open in the browser** — but Apple **blocks speech recognition inside an installed (Home-Screen) PWA**, so in-app voice does not run on iPhone. The app detects this and hides the mic there; touch verification always works. Reliable in-app iPhone voice requires the native (Capacitor) build. Firefox doesn't support recognition.
 - **Notifications & mic** require an HTTPS deployment and user permission.
 
 ---
@@ -161,6 +161,7 @@ See `pill_reminderz_plan.html` for the detailed architecture, data-flow diagrams
 
 ## Changelog
 
+- **v0.6 — Confirmation question + voice hardening:** verification now asks *"Did you take all your medicines?"* with a tap-or-voice picker for choosing which were missed; voice flow now detects the iOS installed-PWA restriction and degrades gracefully (hides mic, points users to Safari, keeps touch); bumped the service-worker cache so deploys refresh cleanly.
 - **v0.5 — Installable PWA + iPhone 17:** added web manifest, offline service worker, app icons, and Netlify/Home-Screen packaging; sized the device frame to the iPhone 17 viewport with safe-area handling; fixed reconcile-screen scrolling; added a demo-data toggle (seeded history ↔ empty day) and a clean-reset path.
 - **v0.4 — UMS scheduling + period verification + compliance:** moved scheduling onto the Universal Medication Schedule; switched verification to per-time-period batch confirmation; added adaptive timing, caregiver escalation, multi-modal (audio/haptic) cues, and plain health-literate language; added the consent gate, Privacy Notice, disclaimers, and share authorization.
 - **v0.3 — Voice verification:** spoken alarm prompt + hands-free speech confirmation for patient and caregiver, with touch unchanged.

@@ -72,8 +72,13 @@ TESTING NOTES
       * Privacy & legal, and a "Reset prototype" button.
   - "Test reminder" / "Confirm by voice" buttons on the Today screen let you
     trigger the alarm and the voice flow on demand.
-  - Voice uses the browser Web Speech API: works in Safari, Chrome, Edge;
-    not in Firefox (touch always works).
+  - Verification asks "Did you take all your medicines?" - tap Yes to confirm
+    the whole time period, or No to pick (by tap or voice) which ones you missed.
+  - Voice uses the browser Web Speech API. It works in desktop Chrome/Edge and
+    in Safari ON iPhone WHEN OPENED IN THE BROWSER. Apple blocks voice inside an
+    installed Home-Screen app, so in-app voice will not run on iPhone - the app
+    hides the mic there and touch always works. (Native build enables in-app
+    iPhone voice later.) Firefox does not support voice recognition.
   - After deploying a NEW version, fully close the Home-Screen app and reopen
     it so the service worker loads the update (the cache is versioned and
     self-clears).

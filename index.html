@@ -517,7 +517,7 @@ function screenToday(){
         : `<div class="sub" style="font-size:13px">Did you take ${n>1?'all '+n+' medicines':'your medicine'}?</div>`;
       actions = `<button class="btn ${cls}" style="margin-top:10px;font-size:16px;padding:15px" onclick="takePeriod('${g.period}')">✓ ${yesLabel}</button>
         <div class="btnrow" style="margin-top:8px">
-          <button class="micbtn ${isCare?'care':''}" style="flex:0 0 56px" title="Answer by voice" onclick="startVoice('${g.period}')">🎤</button>
+          ${VOICE_OK?`<button class="micbtn ${isCare?'care':''}" style="flex:0 0 56px" title="Answer by voice" onclick="startVoice('${g.period}')">🎤</button>`:''}
           <button class="btn ghost" onclick="${n>1?`openPartial('${g.period}',{})`:`skipPeriod('${g.period}')`}">${missLabel}</button>
           <button class="btn ghost" style="flex:0 0 64px" onclick="snoozePeriod('${g.period}')">Later</button></div>`;
     }
@@ -545,7 +545,7 @@ function screenToday(){
   return `<div class="sub" style="margin:2px 2px 0;font-size:13px">${hello}${!isCare?', '+S.patient.name.split(' ')[0]:''} 👋${isCare?' · helping '+S.patient.name.split(' ')[0]:''}</div>
     ${careBanner}${ring}
     <div class="sub" style="text-align:center;margin-top:-4px">${taken} of ${sched} medicines taken today</div>
-    <div style="text-align:center;display:flex;gap:8px;justify-content:center;margin-top:10px"><button class="btn ghost" style="width:auto;padding:9px 14px;font-size:13px" onclick="testAlarm()">🔔 Test reminder</button><button class="btn ghost" style="width:auto;padding:9px 14px;font-size:13px" onclick="voiceCheck()">🎤 Confirm by voice</button></div>
+    <div style="text-align:center;display:flex;gap:8px;justify-content:center;margin-top:10px"><button class="btn ghost" style="width:auto;padding:9px 14px;font-size:13px" onclick="testAlarm()">🔔 Test reminder</button>${VOICE_OK?`<button class="btn ghost" style="width:auto;padding:9px 14px;font-size:13px" onclick="voiceCheck()">🎤 Confirm by voice</button>`:''}</div>
     ${sugBanner}
     ${pendingGroups.length?`<div class="eyebrow">To take</div>${pendingGroups.map(periodCard).join("")}`:`<div class="card" style="text-align:center"><div style="font-size:32px">🎉</div><div class="name">All caught up</div><div class="sub">You've taken everything scheduled so far today.</div></div>`}
     ${doneGroups.length?`<div class="eyebrow">Done</div>${doneGroups.map(periodCard).join("")}`:""}
@@ -692,7 +692,7 @@ function scheduleTodayAlarms(){
     if(ms>0 && ms<12*3600*1000){ setTimeout(()=>{ const cur=groupByPeriod(g.period); if(cur&&cur.pending.length) showAlarm(g.period); },ms); } });
 }
 function testAlarm(){ const g=periodGroups(new Date()).find(x=>x.pending.length)||periodGroups(new Date())[0]; if(g) showAlarm(g.period); else toast("No medicines scheduled today"); }
-function voiceCheck(){ if(!VOICE_OK){ toast("Voice not supported in this browser"); return; } const g=periodGroups(new Date()).find(x=>x.pending.length)||periodGroups(new Date())[0]; if(g) startVoice(g.period); else toast("No medicines scheduled today"); }
+function voiceCheck(){ if(!VOICE_OK){ toast(voiceMsg()); return; } const g=periodGroups(new Date()).find(x=>x.pending.length)||periodGroups(new Date())[0]; if(g) startVoice(g.period); else toast("No medicines scheduled today"); }
 
 let ALARM_PERIOD=null;
 function showAlarm(period){
@@ -707,14 +707,14 @@ function showAlarm(period){
     <p style="font-size:15px;opacity:.92;margin:10px 18px;line-height:1.5">${many?`You have ${n} pills to take:`:'Take this medicine:'}<br><b>${list}</b></p>
     <p style="font-size:14px;opacity:.95;margin:8px 18px 0;font-weight:700">Did you take ${many?'all of them':'it'}?</p>
     <div style="width:100%;margin-top:12px">
-      <button class="alarm-mic" onclick="startVoice('${period}')">🎤 Answer out loud</button>
+      ${VOICE_OK?`<button class="alarm-mic" onclick="startVoice('${period}')">🎤 Answer out loud</button>`:''}
       <button class="btn" style="background:rgba(255,255,255,.2);color:#fff;margin-top:9px;font-size:17px;padding:16px" onclick="alarmTake()">✓ Yes — I took ${many?'them all':'it'}</button>
       <div class="btnrow" style="margin-top:9px">
         <button class="btn" style="background:rgba(255,255,255,.12);color:#fff" onclick="alarmMissed()">${many?'No — I missed some':'No — not yet'}</button>
         <button class="btn" style="background:transparent;color:rgba(255,255,255,.8)" onclick="snoozePeriod('${period}')">Later</button></div></div>`;
   document.getElementById("alarm").classList.add("show");
   // multi-modal: ask aloud, then listen hands-free (best-effort)
-  speak(`Did you take all your ${period} medicines? Say yes, or say no to choose which ones you did not take.`, ()=>{ if(VOICE_OK) startVoice(period,true); });
+  speak(VOICE_OK ? `Did you take all your ${period} medicines? Say yes, or say no to choose which ones you did not take.` : `It's time for your ${period} medicines. Please tap to confirm.`, ()=>{ if(VOICE_OK) startVoice(period,true); });
 }
 function alarmTake(){ if(ALARM_PERIOD)takePeriod(ALARM_PERIOD); closeAlarm(); }
 function alarmMissed(){ const p=ALARM_PERIOD; const g=groupByPeriod(p); if(g&&g.total>1){ openPartial(p,{}); } else { skipPeriod(p); closeAlarm(); } }
@@ -722,7 +722,14 @@ function closeAlarm(){ stopVoice(); try{speechSynthesis.cancel();}catch(e){} doc
 
 /* ---------- voice verification (Web Speech API) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const VOICE_OK = !!SR;
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+const IS_STANDALONE = (window.navigator.standalone===true) || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+// iOS blocks SpeechRecognition inside an installed (Home Screen) PWA — it only works in the Safari tab.
+const VOICE_BLOCK = !SR ? "nosupport" : (IS_IOS && IS_STANDALONE ? "iospwa" : null);
+const VOICE_OK = !VOICE_BLOCK;
+function voiceMsg(){ return VOICE_BLOCK==="iospwa"
+  ? "On iPhone, voice works in the Safari browser — not the installed app. Open the site in Safari to use voice, or use the buttons."
+  : "Voice isn't supported in this browser. Please use the buttons — touch works everywhere."; }
 let rec=null, VPERIOD=null;
 function speak(text,done){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.rate=.95; u.onend=()=>done&&done(); u.onerror=()=>done&&done(); speechSynthesis.speak(u);}catch(e){ done&&done(); } }
 
@@ -748,7 +755,7 @@ function classifyNames(text, meds){
 }
 
 function startVoice(period){
-  if(!VOICE_OK){ toast("Voice not supported in this browser"); return; }
+  if(!VOICE_OK){ toast(voiceMsg()); return; }
   const g=groupByPeriod(period); if(!g){ toast("Nothing to confirm"); return; }
   VPERIOD=period;
   const care=S.role==="caregiver";
@@ -767,7 +774,7 @@ function startVoice(period){
     rec.onresult=(e)=>{ let txt=""; for(const r of e.results) txt+=r[0].transcript;
       const h=document.getElementById("vheard"); if(h) h.textContent='"'+txt+'"';
       if([...e.results].some(r=>r.isFinal)) resolveAllTaken(classifyAllTaken(txt, meds)); };
-    rec.onerror=(e)=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed"){ vfail("Microphone blocked — enable mic access"); } else if(e.error==="no-speech"){ vfail("Didn't catch that — try the buttons"); } else { vfail("Couldn't hear you — try again"); } };
+    rec.onerror=(e)=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed"){ vfail(IS_IOS?"iPhone blocks voice here — open in Safari, or use the buttons":"Microphone blocked — allow mic access, or use the buttons"); } else if(e.error==="no-speech"){ vfail("Didn't catch that — try the buttons"); } else { vfail("Couldn't hear you — try again"); } };
     rec.onend=()=>{ rec=null; };
     rec.start();
   }catch(e){ vfail("Voice unavailable — use the buttons"); }
@@ -857,8 +864,8 @@ function openSettings(){
       <button class="btn ghost" onclick="requestNotif();toast('Notification permission requested')">Enable phone reminders</button>
       <div class="sub" style="margin-top:6px">Prototype uses your browser's notifications + in-app alarms. A production build uses native local notifications for reliable alarms.</div></div>
     <div class="card"><div class="eyebrow" style="margin:0 0 4px">Voice verification</div>
-      <button class="btn ghost" onclick="closeSheet();voiceCheck()">🎤 Try a voice confirmation</button>
-      <div class="sub" style="margin-top:6px">${VOICE_OK?'Confirm a dose hands-free — the alarm reads the reminder aloud, then listens for &ldquo;I took it,&rdquo; &ldquo;snooze,&rdquo; or &ldquo;skip.&rdquo; Works for the patient or a family member.':'⚠ Speech recognition isn\'t available in this browser. Try Chrome, Edge, or Safari; touch verification still works everywhere.'}</div></div>
+      ${VOICE_OK?'<button class="btn ghost" onclick="closeSheet();voiceCheck()">🎤 Try a voice confirmation</button>':''}
+      <div class="sub" style="margin-top:6px">${VOICE_OK?'Confirm hands-free — the reminder is read aloud, then listens for &ldquo;yes,&rdquo; &ldquo;no,&rdquo; or the names you did not take. Works for patient or family.':(VOICE_BLOCK==="iospwa"?'⚠ On iPhone, Apple only allows voice in the <b>Safari browser</b> — not in this installed Home-Screen app. Open the site in Safari to use voice. Touch works everywhere. (A future native build enables in-app voice on iPhone.)':'⚠ Speech recognition is not available in this browser. Touch works everywhere; for voice try Chrome, Edge, or Safari.')}</div></div>
     <div class="card"><div class="eyebrow" style="margin:0 0 6px">Dosing schedule (Universal Medication Schedule)</div>
       <div class="sub" style="margin-bottom:8px">The four standard intervals recommended by the Institute of Medicine. Windows: morning ${UMS_WINDOW.morning}, noon ${UMS_WINDOW.noon}, evening ${UMS_WINDOW.evening}, bedtime ${UMS_WINDOW.bedtime}.</div>
       ${UMS_ORDER.map(p=>`<div class="row" style="justify-content:space-between;margin:4px 0"><span style="font-size:13px;font-weight:600;text-transform:capitalize">${p}</span><input type="time" value="${S.ums[p]}" onchange="setUMS('${p}',this.value)"></div>`).join("")}

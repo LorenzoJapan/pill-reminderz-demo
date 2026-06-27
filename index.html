@@ -20,7 +20,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --ink:#16292C; --muted:#566663; --bg:#F1F4F2; --surface:#FFFFFF; --surface-2:#F7F9F8;
+  --ink:#16292C; --muted:#41504C; --bg:#F1F4F2; --surface:#FFFFFF; --surface-2:#F7F9F8;
   --primary:#0B6E5F; --primary-deep:#084b41; --accent:#EF6C3B; --amber:#E29A2A;
   --taken:#1C9E76; --missed:#D24B45; --caregiver:#6B5CE0; --line:#DCE5E2; --line-soft:#E9EFED;
   --r:18px; --r-sm:12px;
@@ -56,7 +56,7 @@ body{
 .h2{font-family:"Bricolage Grotesque";font-weight:700;font-size:26px;letter-spacing:-.02em;margin:0}
 .role-pill{font-family:"JetBrains Mono";font-size:10.5px;font-weight:600;padding:5px 9px;border-radius:20px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;gap:5px}
 .role-pill.care{background:#EEEBFB;border-color:#D9D3F4;color:var(--caregiver)}
-.iconbtn{width:34px;height:34px;border-radius:11px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
 
 /* view fills the screen between status bar and nav so inner .body can scroll */
 #view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
@@ -75,8 +75,23 @@ body{
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:11px 0}
 .row{display:flex;align-items:center;gap:11px}
 .pilldot{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;flex:0 0 40px}
-.name{font-weight:700;font-size:15px;line-height:1.2}
-.sub{color:var(--muted);font-size:12.5px;margin-top:1px}
+.name{font-weight:700;font-size:16px;line-height:1.2}
+.sub{color:var(--muted);font-size:14px;margin-top:1px}
+
+/* larger-text accessibility mode */
+body.big #screen, body.big #alarm, body.big #voice, body.big #partial, body.big #consent{ zoom:1.15; }
+
+/* warm confirmation + undo overlay */
+#done{position:absolute;inset:0;z-index:88;background:rgba(8,40,35,.4);display:none;align-items:center;justify-content:center;padding:30px}
+#done.show{display:flex}
+.done-card{background:var(--surface);border-radius:24px;padding:26px 22px;text-align:center;width:100%;max-width:320px;box-shadow:0 30px 60px -30px rgba(0,0,0,.5)}
+.done-check{width:84px;height:84px;border-radius:50%;background:#E3F3ED;color:var(--taken);display:flex;align-items:center;justify-content:center;font-size:44px;margin:0 auto 12px}
+.done-msg{font-family:"Bricolage Grotesque";font-weight:700;font-size:21px;line-height:1.15}
+.done-sub{color:var(--muted);font-size:14px;margin-top:6px}
+
+/* voice read-back confirm */
+#readback{position:absolute;inset:0;z-index:84;background:linear-gradient(160deg,#0B6E5F,#06403a);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center}
+#readback.show{display:flex}
 .badge{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:20px;font-family:"JetBrains Mono";white-space:nowrap}
 .b-due{background:#FCEAE0;color:var(--accent)} .b-taken{background:#E3F3ED;color:var(--taken)}
 .b-soon{background:#FBF1DC;color:var(--amber)} .b-care{background:#EEEBFB;color:var(--caregiver)}
@@ -163,6 +178,9 @@ details>summary::-webkit-details-marker{display:none}
 .psel-row.no{border-color:var(--missed);background:#FCEFEE}
 .psel-state{margin-left:auto;font-weight:700;font-size:12px;font-family:"JetBrains Mono";white-space:nowrap}
 .psel-state.tk{color:var(--taken)} .psel-state.nt{color:var(--missed)}
+.psel-btn{border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 6px;font-weight:700;font-size:12.5px;font-family:inherit;cursor:pointer;color:var(--muted);min-height:38px}
+.psel-btn.on-took{background:var(--taken);border-color:var(--taken);color:#fff}
+.psel-btn.on-not{background:var(--missed);border-color:var(--missed);color:#fff}
 
 /* consent gate */
 #consent{position:absolute;inset:0;z-index:95;background:var(--bg);display:none;flex-direction:column}
@@ -199,6 +217,8 @@ details>summary::-webkit-details-marker{display:none}
   <div id="alarm"></div>
   <div id="voice"></div>
   <div id="partial"></div>
+  <div id="readback"></div>
+  <div id="done"></div>
   <div id="consent"></div>
   <div id="sheet"><div class="sheet-card" id="sheetCard"></div></div>
   <div id="toast" class="toast"></div>
@@ -261,7 +281,8 @@ function load(){
     meds: JSON.parse(JSON.stringify(SEED_MEDS)),
     log: {},                    // key -> {status, loggedAt, by, channel}
     seeded:false,
-    demoMode:"history"          // history | empty (testing toggle)
+    demoMode:"history",         // history | empty (testing toggle)
+    bigText:false               // larger-text accessibility mode
   };
 }
 function save(){ STORE.set("pr_state", JSON.stringify(S)); }
@@ -362,6 +383,7 @@ function metrics(days){
 /* RENDER                                                                */
 /* ===================================================================== */
 function render(){
+  document.body.classList.toggle("big", !!S.bigText);
   if(!S.consented){ showConsent(); }
   const v=document.getElementById("view");
   const nav=document.getElementById("navwrap");
@@ -466,12 +488,36 @@ function periodGroups(d){
 function groupByPeriod(period,d){ return periodGroups(d||new Date()).find(g=>g.period===period); }
 
 /* batch verification across a whole UMS time period */
+/* undo support: remember the previous log state of the keys we just changed */
+let LAST=null;
+function recordLast(keys){ LAST={ prev:{} }; keys.forEach(k=>{ LAST.prev[k]= k in S.log ? JSON.parse(JSON.stringify(S.log[k])) : null; }); }
+function undoLast(){ if(!LAST)return; Object.keys(LAST.prev).forEach(k=>{ if(LAST.prev[k]===null) delete S.log[k]; else S.log[k]=LAST.prev[k]; }); LAST=null; hideDone(); save(); render(); toast("Undone"); }
+
 function takePeriod(period,channel){ const g=groupByPeriod(period); if(!g)return; const now=new Date().toISOString();
-  g.pending.forEach(ev=>{ S.log[ev.key]={status:"taken",loggedAt:now,by:S.role,channel:channel||"touch"}; }); save(); render();
-  toast((S.role==="caregiver"?"Confirmed for "+S.patient.name.split(' ')[0]:"Nice — all set")+(channel==="voice"?" 🎤":" ✓")); }
+  const keys=g.pending.map(e=>e.key); recordLast(keys);
+  keys.forEach(k=>{ S.log[k]={status:"taken",loggedAt:now,by:S.role,channel:channel||"touch"}; }); save(); render();
+  try{ if(navigator.vibrate) navigator.vibrate(60); }catch(e){}
+  showDone(S.role==="caregiver"?"Confirmed — thank you":"All done — nice work!", "", keys); }
 function skipPeriod(period,channel){ const g=groupByPeriod(period); if(!g)return; const now=new Date().toISOString();
-  g.pending.forEach(ev=>{ S.log[ev.key]={status:"skipped",loggedAt:now,by:S.role,channel:channel||"touch"}; }); save(); render(); toast("Skipped"); }
-function snoozePeriod(period){ closeAlarm(); toast("Okay — I'll remind you in 15 minutes"); setTimeout(()=>{ const g=groupByPeriod(period); if(g&&g.pending.length) showAlarm(period); },15*60*1000); }
+  const keys=g.pending.map(e=>e.key); recordLast(keys);
+  keys.forEach(k=>{ S.log[k]={status:"skipped",loggedAt:now,by:S.role,channel:channel||"touch"}; }); save(); render();
+  showDone("Okay — noted", "We'll remind you again later.", keys); }
+function snoozePeriod(period){ closeAlarm(); toast("Okay — I'll remind you in a little while"); setTimeout(()=>{ const g=groupByPeriod(period); if(g&&g.pending.length) showAlarm(period); },15*60*1000); }
+
+/* warm confirmation + undo */
+let DONE_T=null;
+function showDone(msg, sub, keys){
+  document.getElementById("done").innerHTML=`<div class="done-card">
+      <div class="done-check">✓</div>
+      <div class="done-msg">${msg}</div>
+      ${sub?`<div class="done-sub">${sub}</div>`:''}
+      <div class="btnrow" style="margin-top:16px">
+        ${keys&&keys.length?`<button class="btn ghost" onclick="undoLast()">Undo</button>`:''}
+        <button class="btn primary" onclick="hideDone()">Done</button></div></div>`;
+  document.getElementById("done").classList.add("show");
+  clearTimeout(DONE_T); DONE_T=setTimeout(hideDone, 4200);
+}
+function hideDone(){ clearTimeout(DONE_T); document.getElementById("done").classList.remove("show"); }
 
 /* adaptive timing — average lateness for a period from history */
 function periodAvgDelay(period){ let sum=0,n=0; Object.keys(S.log).forEach(k=>{ const l=S.log[k]; if(!l||l.status!=="taken"||!l.loggedAt)return; const p=k.split("|"); if(periodFor(p[2])!==period)return; const delay=(new Date(l.loggedAt)-isoAt(new Date(p[0]),p[2]))/60000; if(delay>=0&&delay<360){sum+=delay;n++;} }); return n>=5?Math.round(sum/n):null; }
@@ -501,11 +547,11 @@ function screenToday(){
         <span style="font-size:18px;line-height:1.2">${e.med.icon}</span>
         <div style="flex:1"><span style="font-weight:700;font-size:14px">${e.med.name} ${e.med.strength}</span>${e.med.highRisk?' <span class="badge b-miss">⚠ extra care</span>':''}
           <div class="sub" style="font-size:11.5px">${e.med.sig}</div></div>
-        ${e.logged?`<span class="badge ${e.logged.status==='taken'?'b-taken':'b-prn'}">${e.logged.status==='taken'?'✓ took':'skipped'}</span>`:''}
+        ${e.logged?`<span class="badge ${e.logged.status==='taken'?'b-taken':'b-prn'}">${e.logged.status==='taken'?'✓ took':'not taken'}</span>`:''}
       </div>`).join("");
     let header,actions="";
     if(done){
-      if(g.status==="skipped"){ header=`<div class="sub" style="color:var(--muted);font-weight:700;font-size:13px">Skipped at ${fmtClock(new Date(g.lastLogged))}</div>`; }
+      if(g.status==="skipped"){ header=`<div class="sub" style="color:var(--muted);font-weight:700;font-size:13px">Not taken · noted at ${fmtClock(new Date(g.lastLogged))}</div>`; }
       else { const who=g.byCare?`${S.caregiver.name.split(' ')[0]} confirmed`:"You took these";
         header=`<div class="sub" style="color:var(--taken);font-weight:700;font-size:13px">✓ ${who} at ${fmtClock(new Date(g.lastLogged))}${g.anyVoice?' · 🎤 by voice':''}</div>`; }
     } else {
@@ -525,7 +571,7 @@ function screenToday(){
       <div class="row" style="justify-content:space-between">
         <div class="name" style="font-size:17px">${PERIOD_NAME[g.period]}</div>
         <span class="badge ${done?'b-taken':overdue?'b-miss':g.status==='due'?'b-due':'b-soon'}">${fmtTime(g.time)} · ${g.total} ${g.total>1?'pills':'pill'}</span></div>
-      ${!done?`<div class="sub" style="font-size:11.5px;margin-top:2px">💡 ${PERIOD_TIP[g.period]}</div>`:''}
+      ${!done?`<div class="sub" style="font-size:13px;margin-top:2px">💡 ${PERIOD_TIP[g.period]}</div>`:''}
       <div style="margin:8px 0 2px">${medList}</div>
       ${header}${actions}</div>`;
   };
@@ -545,7 +591,6 @@ function screenToday(){
   return `<div class="sub" style="margin:2px 2px 0;font-size:13px">${hello}${!isCare?', '+S.patient.name.split(' ')[0]:''} 👋${isCare?' · helping '+S.patient.name.split(' ')[0]:''}</div>
     ${careBanner}${ring}
     <div class="sub" style="text-align:center;margin-top:-4px">${taken} of ${sched} medicines taken today</div>
-    <div style="text-align:center;display:flex;gap:8px;justify-content:center;margin-top:10px"><button class="btn ghost" style="width:auto;padding:9px 14px;font-size:13px" onclick="testAlarm()">🔔 Test reminder</button>${VOICE_OK?`<button class="btn ghost" style="width:auto;padding:9px 14px;font-size:13px" onclick="voiceCheck()">🎤 Confirm by voice</button>`:''}</div>
     ${sugBanner}
     ${pendingGroups.length?`<div class="eyebrow">To take</div>${pendingGroups.map(periodCard).join("")}`:`<div class="card" style="text-align:center"><div style="font-size:32px">🎉</div><div class="name">All caught up</div><div class="sub">You've taken everything scheduled so far today.</div></div>`}
     ${doneGroups.length?`<div class="eyebrow">Done</div>${doneGroups.map(periodCard).join("")}`:""}
@@ -705,17 +750,21 @@ function showAlarm(period){
   document.getElementById("alarm").innerHTML=`<div class="time">${new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase()} · ${fmtTime(g.time)}</div>
     <div class="pic">💊</div><h3>Time for your<br>${period} medicines</h3>
     <p style="font-size:15px;opacity:.92;margin:10px 18px;line-height:1.5">${many?`You have ${n} pills to take:`:'Take this medicine:'}<br><b>${list}</b></p>
-    <p style="font-size:14px;opacity:.95;margin:8px 18px 0;font-weight:700">Did you take ${many?'all of them':'it'}?</p>
+    <p style="font-size:15px;opacity:.95;margin:8px 18px 0;font-weight:700">Did you take ${many?'all of them':'it'}?</p>
+    ${VOICE_OK?`<p style="font-size:12.5px;opacity:.8;margin:4px 18px 0">Tap a button, or just say “yes” or “no”.</p>`:''}
     <div style="width:100%;margin-top:12px">
       ${VOICE_OK?`<button class="alarm-mic" onclick="startVoice('${period}')">🎤 Answer out loud</button>`:''}
-      <button class="btn" style="background:rgba(255,255,255,.2);color:#fff;margin-top:9px;font-size:17px;padding:16px" onclick="alarmTake()">✓ Yes — I took ${many?'them all':'it'}</button>
+      <button class="btn" style="background:rgba(255,255,255,.2);color:#fff;margin-top:9px;font-size:18px;padding:17px" onclick="alarmTake()">✓ Yes — I took ${many?'them all':'it'}</button>
       <div class="btnrow" style="margin-top:9px">
-        <button class="btn" style="background:rgba(255,255,255,.12);color:#fff" onclick="alarmMissed()">${many?'No — I missed some':'No — not yet'}</button>
-        <button class="btn" style="background:transparent;color:rgba(255,255,255,.8)" onclick="snoozePeriod('${period}')">Later</button></div></div>`;
+        <button class="btn" style="background:rgba(255,255,255,.12);color:#fff;font-size:16px;padding:15px" onclick="alarmMissed()">${many?'No — I missed some':'No — not yet'}</button>
+        <button class="btn" style="background:transparent;color:rgba(255,255,255,.85);font-size:16px;padding:15px" onclick="snoozePeriod('${period}')">Later</button></div>
+      <button class="btn" style="background:transparent;color:rgba(255,255,255,.85);margin-top:6px;border:1px solid rgba(255,255,255,.4)" onclick="alarmReadAgain()">🔊 Read it again</button></div>`;
   document.getElementById("alarm").classList.add("show");
   // multi-modal: ask aloud, then listen hands-free (best-effort)
   speak(VOICE_OK ? `Did you take all your ${period} medicines? Say yes, or say no to choose which ones you did not take.` : `It's time for your ${period} medicines. Please tap to confirm.`, ()=>{ if(VOICE_OK) startVoice(period,true); });
 }
+function alarmReadAgain(){ const p=ALARM_PERIOD; const g=groupByPeriod(p); if(!g)return; const names=g.pending.map(e=>e.med.name).join(", ");
+  stopVoice(); speak(`Time for your ${p} medicines: ${names}. Did you take ${g.pending.length>1?'all of them':'it'}? Say yes, or say no.`, ()=>{ if(VOICE_OK) startVoice(p,true); }); }
 function alarmTake(){ if(ALARM_PERIOD)takePeriod(ALARM_PERIOD); closeAlarm(); }
 function alarmMissed(){ const p=ALARM_PERIOD; const g=groupByPeriod(p); if(g&&g.total>1){ openPartial(p,{}); } else { skipPeriod(p); closeAlarm(); } }
 function closeAlarm(){ stopVoice(); try{speechSynthesis.cancel();}catch(e){} document.getElementById("alarm").classList.remove("show"); }
@@ -782,11 +831,43 @@ function startVoice(period){
 function resolveAllTaken(res){
   const period=VPERIOD; stopVoice();
   document.getElementById("voice").classList.remove("show");
-  if(res.kind==="all"){ takePeriod(period,"voice"); closeAlarm(); }
+  if(res.kind==="all"){
+    const g=groupByPeriod(period);
+    const highRisk=g && g.pending.filter(e=>e.med.highRisk);
+    if(highRisk && highRisk.length){ readbackHighRisk(period, highRisk); }   // confirm before committing
+    else { takePeriod(period,"voice"); closeAlarm(); }
+  }
   else if(res.kind==="snooze"){ snoozePeriod(period); }
   else if(res.kind==="partial"){ openPartial(period,{voice:true, named:(res.named||[]).map(m=>m.id)}); }
   else { toast("Let's pick from the list"); openPartial(period,{}); }
 }
+// Extra safety: for high-risk meds, read the answer back and ask the person to confirm.
+function readbackHighRisk(period, highRiskEvents){
+  closeAlarm();
+  const names=highRiskEvents.map(e=>e.med.name).join(" and ");
+  document.getElementById("readback").innerHTML=`
+    <div style="font-size:40px">🔊</div>
+    <h3 style="font-family:'Bricolage Grotesque';font-weight:800;font-size:24px;margin:12px 0 6px">Let's double-check</h3>
+    <p style="font-size:16px;line-height:1.5;margin:0 24px">I heard that you took <b>all</b> your ${period} medicines, including <b>${names}</b>. Is that right?</p>
+    <div style="width:100%;margin-top:20px">
+      <button class="btn" style="background:#fff;color:var(--primary-deep);font-size:18px;padding:17px" onclick="readbackYes('${period}')">✓ Yes, that's right</button>
+      <button class="btn" style="background:rgba(255,255,255,.16);color:#fff;margin-top:9px;font-size:16px;padding:15px" onclick="readbackNo('${period}')">No — let me choose</button></div>`;
+  document.getElementById("readback").classList.add("show");
+  speak(`I heard that you took all your ${period} medicines, including ${names}. Is that right? Say yes, or say no.`, ()=>{ if(VOICE_OK) readbackListen(period); });
+}
+function readbackListen(period){
+  try{ stopVoice(); rec=new SR(); rec.lang="en-US"; rec.interimResults=true; rec.maxAlternatives=1; rec.continuous=false;
+    rec.onresult=(e)=>{ let txt=""; for(const r of e.results) txt+=r[0].transcript; if([...e.results].some(r=>r.isFinal)){
+      const t=txt.toLowerCase();
+      if(/\b(yes|yep|yeah|correct|right|that'?s right)\b/.test(t)) readbackYes(period);
+      else if(/\b(no|nope|not|wrong)\b/.test(t)) readbackNo(period);
+    }};
+    rec.onerror=()=>{}; rec.onend=()=>{ rec=null; };
+    rec.start();
+  }catch(e){}
+}
+function readbackYes(period){ stopVoice(); document.getElementById("readback").classList.remove("show"); takePeriod(period,"voice"); }
+function readbackNo(period){ stopVoice(); document.getElementById("readback").classList.remove("show"); openPartial(period,{voice:true}); }
 
 /* ---------- partial: choose which medicines were NOT taken (touch or voice) ---------- */
 let PSEL=null;
@@ -801,22 +882,25 @@ function openPartial(period, opts){
 function renderPartial(){
   const g=groupByPeriod(PSEL.period); const care=S.role==="caregiver";
   const rows=g.events.map(e=>{ const no=PSEL.not.has(e.key);
-    return `<div class="psel-row ${no?'no':''}" onclick="togglePartial('${e.key}')">
-        <span style="font-size:20px">${e.med.icon}</span>
-        <div style="flex:1"><div style="font-weight:700;font-size:14px">${e.med.name} ${e.med.strength}</div><div class="sub" style="font-size:11.5px">${e.med.sig}</div></div>
-        <span class="psel-state ${no?'nt':'tk'}">${no?'✗ Did not take':'✓ Took'}</span></div>`; }).join("");
+    return `<div class="psel-row ${no?'no':''}">
+        <span style="font-size:22px">${e.med.icon}</span>
+        <div style="flex:1"><div style="font-weight:700;font-size:15px">${e.med.name} ${e.med.strength}</div><div class="sub" style="font-size:12px">${e.med.sig}</div></div>
+        <div style="display:flex;flex-direction:column;gap:5px;flex:0 0 96px">
+          <button class="psel-btn ${no?'':'on-took'}" onclick="setPartial('${e.key}',false)">✓ Took</button>
+          <button class="psel-btn ${no?'on-not':''}" onclick="setPartial('${e.key}',true)">✗ Didn't</button>
+        </div></div>`; }).join("");
   const nNot=PSEL.not.size;
   document.getElementById("partial").innerHTML=`<div class="psel-card">
-      <div style="display:flex;justify-content:space-between;align-items:center"><div class="sheet-h">Which did you take?</div><button class="iconbtn" onclick="closePartial()">✕</button></div>
-      <div class="sub" style="margin-bottom:8px">Tap any medicine you did <b>not</b> take${VOICE_OK?', or say its name':''}. Everything still marked “Took” will be recorded as taken.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><div class="sheet-h">Which ones did you take?</div><button class="iconbtn" onclick="closePartial()">✕</button></div>
+      <div class="sub" style="margin-bottom:8px">For each medicine, tap <b>Took</b> or <b>Didn't</b>${VOICE_OK?', or say the names you didn\'t take':''}.</div>
       ${rows}
-      <div id="pheard" class="sub" style="min-height:16px;color:var(--primary);font-weight:600;margin-top:4px"></div>
+      <div id="pheard" class="sub" style="min-height:18px;color:var(--primary);font-weight:600;margin-top:4px"></div>
       <div class="btnrow" style="margin-top:8px">
         ${VOICE_OK?`<button class="micbtn ${care?'care':''}" style="flex:0 0 56px" title="Use voice" onclick="partialListen()">🎤</button>`:''}
-        <button class="btn ${care?'care':'primary'}" onclick="applyPartial()">Save${nNot?` · ${nNot} not taken`:''}</button></div></div>`;
+        <button class="btn ${care?'care':'primary'}" onclick="applyPartial()">Save</button></div></div>`;
   document.getElementById("partial").classList.add("show");
 }
-function togglePartial(key){ if(PSEL.not.has(key))PSEL.not.delete(key); else PSEL.not.add(key); renderPartial(); }
+function setPartial(key, notTaken){ if(notTaken)PSEL.not.add(key); else PSEL.not.delete(key); renderPartial(); }
 function partialListen(){
   if(!VOICE_OK)return; PSEL.channel="voice";
   const g=groupByPeriod(PSEL.period); const meds=g.events.map(e=>e.med);
@@ -838,11 +922,13 @@ function partialListen(){
 function applyPartial(){
   if(!PSEL)return; stopVoice();
   const g=groupByPeriod(PSEL.period); const now=new Date().toISOString();
+  const keys=g.events.map(e=>e.key); recordLast(keys);
   g.events.forEach(e=>{ const st=PSEL.not.has(e.key)?"skipped":"taken"; S.log[e.key]={status:st, loggedAt:now, by:S.role, channel:PSEL.channel||"touch"}; });
   const nNot=PSEL.not.size; PSEL=null;
   document.getElementById("partial").classList.remove("show");
   save(); render();
-  toast(nNot? `Saved — ${nNot} not taken`:`All taken ✓`);
+  try{ if(navigator.vibrate) navigator.vibrate(60); }catch(e){}
+  showDone(nNot? "Saved — thank you" : "All done — nice work!", nNot? `We'll remind you about the ${nNot} you haven't taken.` : "", keys);
 }
 function closePartial(){ stopVoice(); PSEL=null; document.getElementById("partial").classList.remove("show"); }
 
@@ -863,6 +949,10 @@ function openSettings(){
     <div class="card"><div class="eyebrow" style="margin:0 0 4px">Notifications</div>
       <button class="btn ghost" onclick="requestNotif();toast('Notification permission requested')">Enable phone reminders</button>
       <div class="sub" style="margin-top:6px">Prototype uses your browser's notifications + in-app alarms. A production build uses native local notifications for reliable alarms.</div></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 6px">Display</div>
+      <div class="row" style="justify-content:space-between"><span style="font-size:15px;font-weight:600">Larger text &amp; buttons</span>
+        <button class="btn ${S.bigText?'primary':'ghost'}" style="width:auto;padding:8px 16px;font-size:14px" onclick="toggleBigText()">${S.bigText?'On':'Off'}</button></div>
+      <div class="sub" style="margin-top:6px">Makes everything bigger for easier reading and tapping. Your phone's own text-size and zoom settings also apply.</div></div>
     <div class="card"><div class="eyebrow" style="margin:0 0 4px">Voice verification</div>
       ${VOICE_OK?'<button class="btn ghost" onclick="closeSheet();voiceCheck()">🎤 Try a voice confirmation</button>':''}
       <div class="sub" style="margin-top:6px">${VOICE_OK?'Confirm hands-free — the reminder is read aloud, then listens for &ldquo;yes,&rdquo; &ldquo;no,&rdquo; or the names you did not take. Works for patient or family.':(VOICE_BLOCK==="iospwa"?'⚠ On iPhone, Apple only allows voice in the <b>Safari browser</b> — not in this installed Home-Screen app. Open the site in Safari to use voice. Touch works everywhere. (A future native build enables in-app voice on iPhone.)':'⚠ Speech recognition is not available in this browser. Touch works everywhere; for voice try Chrome, Edge, or Safari.')}</div></div>
@@ -873,6 +963,9 @@ function openSettings(){
     <div class="card"><div class="eyebrow" style="margin:0 0 4px">Privacy &amp; legal</div>
       <button class="btn ghost" onclick="closeSheet();openLegal()">📄 Privacy Notice, disclaimers &amp; terms</button>
       <div class="sub" style="margin-top:6px">Your data stays under your control. Family sharing and provider sharing happen only when you initiate them, and you can revoke either at any time.</div></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 6px">Testing tools</div>
+      <div class="btnrow"><button class="btn ghost" style="padding:9px;font-size:13px" onclick="closeSheet();testAlarm()">🔔 Test reminder</button>${VOICE_OK?`<button class="btn ghost" style="padding:9px;font-size:13px" onclick="closeSheet();voiceCheck()">🎤 Try voice</button>`:''}</div>
+      <div class="sub" style="margin-top:8px">For your testing only — these are hidden from the patient's main screen.</div></div>
     <div class="card"><div class="eyebrow" style="margin:0 0 6px">Demo data (testing)</div>
       <div class="btnrow"><button class="btn ${S.demoMode==='history'?'primary':'ghost'}" style="padding:9px;font-size:13px" onclick="setDemo('history')">📊 Seeded history</button><button class="btn ${S.demoMode==='empty'?'primary':'ghost'}" style="padding:9px;font-size:13px" onclick="setDemo('empty')">📭 Empty day</button></div>
       <div class="sub" style="margin-top:8px"><b>Seeded</b> loads ~14 days of adherence so the dashboard is populated. <b>Empty</b> clears all logs so you can build adherence from scratch and watch it update. Your medication list and settings are kept.</div></div>
@@ -882,6 +975,7 @@ function openSettings(){
   document.getElementById("sheet").classList.add("show");
 }
 function setUMS(p,v){ S.ums[p]=v; save(); }
+function toggleBigText(){ S.bigText=!S.bigText; save(); document.body.classList.toggle("big",!!S.bigText); openSettings(); }
 function setEscalate(v){ S.escalateMins=parseInt(v,10); save(); }
 function setRole(r){ S.role=r; save(); closeSheet(); render(); }
 function toggleRole(){ S.role = S.role==="patient"?"caregiver":"patient"; save(); render(); }

@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pill Reminderz">
+<meta name="theme-color" content="#0B6E5F">
+<meta name="format-detection" content="telephone=no">
+<!-- Sized for iPhone 17 — 402 × 874 CSS pt, DPR 3 (6.3" display) -->
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<title>Pill Reminderz — Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#16292C; --muted:#566663; --bg:#F1F4F2; --surface:#FFFFFF; --surface-2:#F7F9F8;
+  --primary:#0B6E5F; --primary-deep:#084b41; --accent:#EF6C3B; --amber:#E29A2A;
+  --taken:#1C9E76; --missed:#D24B45; --caregiver:#6B5CE0; --line:#DCE5E2; --line-soft:#E9EFED;
+  --r:18px; --r-sm:12px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  background:#2a3b3a;
+  font-family:"Inter",-apple-system,system-ui,sans-serif;color:var(--ink);
+  display:flex;align-items:center;justify-content:center;min-height:100%;
+  -webkit-font-smoothing:antialiased;
+}
+/* phone frame on desktop; full bleed on small screens — sized for iPhone 17 (402×874 pt, DPR 3) */
+#device{
+  width:402px;height:874px;max-height:100vh;background:#0c1413;border-radius:56px;padding:13px;
+  box-shadow:0 40px 90px -40px rgba(0,0,0,.7);position:relative;overflow:hidden;
+}
+#screen{position:relative;width:100%;height:100%;background:var(--bg);border-radius:44px;overflow:hidden;display:flex;flex-direction:column}
+#island{position:absolute;top:15px;left:50%;transform:translateX(-50%);width:112px;height:30px;background:#0c1413;border-radius:22px;z-index:60}
+@media(max-width:440px){
+  body{background:var(--bg)}
+  #device{width:100vw;height:100vh;height:100dvh;max-height:none;border-radius:0;padding:0}
+  #screen{border-radius:0;padding-top:env(safe-area-inset-top)}
+  #island{display:none}
+  .statusbar{display:none}            /* the real iOS status bar shows in this area */
+}
+.statusbar{display:flex;justify-content:space-between;align-items:center;padding:14px 26px 4px;font-size:13px;font-weight:600;flex:0 0 auto}
+
+/* top bar */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:6px 18px 12px;flex:0 0 auto}
+.brand{display:flex;align-items:center;gap:9px;font-family:"Bricolage Grotesque";font-weight:800;font-size:19px;letter-spacing:-.02em}
+.b-cap{width:30px;height:15px;border-radius:15px;background:linear-gradient(90deg,var(--primary) 50%,var(--accent) 50%);display:inline-block;flex:0 0 auto}
+.h2{font-family:"Bricolage Grotesque";font-weight:700;font-size:26px;letter-spacing:-.02em;margin:0}
+.role-pill{font-family:"JetBrains Mono";font-size:10.5px;font-weight:600;padding:5px 9px;border-radius:20px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;gap:5px}
+.role-pill.care{background:#EEEBFB;border-color:#D9D3F4;color:var(--caregiver)}
+.iconbtn{width:34px;height:34px;border-radius:11px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer}
+
+/* view fills the screen between status bar and nav so inner .body can scroll */
+#view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+
+/* scroll body */
+.body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:2px 18px 16px;-webkit-overflow-scrolling:touch}
+.body::-webkit-scrollbar{width:0}
+
+/* bottom nav */
+.nav{flex:0 0 auto;display:flex;background:var(--surface);border-top:1px solid var(--line);padding:8px 6px max(8px,env(safe-area-inset-bottom))}
+.nav button{flex:1;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 0;color:var(--muted);font-size:10.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.nav button .ic{font-size:19px;line-height:1}
+.nav button.on{color:var(--primary)}
+
+/* cards & components */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:11px 0}
+.row{display:flex;align-items:center;gap:11px}
+.pilldot{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;flex:0 0 40px}
+.name{font-weight:700;font-size:15px;line-height:1.2}
+.sub{color:var(--muted);font-size:12.5px;margin-top:1px}
+.badge{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:20px;font-family:"JetBrains Mono";white-space:nowrap}
+.b-due{background:#FCEAE0;color:var(--accent)} .b-taken{background:#E3F3ED;color:var(--taken)}
+.b-soon{background:#FBF1DC;color:var(--amber)} .b-care{background:#EEEBFB;color:var(--caregiver)}
+.b-miss{background:#FBE6E4;color:var(--missed)} .b-prn{background:#EEF1F0;color:var(--muted)}
+.btn{display:block;width:100%;text-align:center;border:none;border-radius:13px;padding:14px;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit;transition:transform .06s}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--primary);color:#fff} .btn.accent{background:var(--accent);color:#fff}
+.btn.ghost{background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.btn.care{background:var(--caregiver);color:#fff}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btnrow{display:flex;gap:9px}.btnrow .btn{flex:1}
+.eyebrow{font-family:"JetBrains Mono";font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:18px 2px 2px}
+
+/* ring */
+.ring{width:172px;height:172px;border-radius:50%;margin:8px auto;display:flex;align-items:center;justify-content:center}
+.ring .inner{width:138px;height:138px;border-radius:50%;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .big{font-family:"Bricolage Grotesque";font-weight:800;font-size:42px;letter-spacing:-.03em;line-height:1}
+.ring .lbl{font-size:11.5px;color:var(--muted);margin-top:4px}
+
+input[type=time]{font-family:"JetBrains Mono";font-size:13px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:var(--surface-2);color:var(--ink)}
+.timechips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.check{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 26px;font-size:14px;color:#fff;background:var(--surface)}
+.check.on{background:var(--primary);border-color:var(--primary)}
+
+/* onboarding / connect */
+.center-screen{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;padding:30px 26px;text-align:center}
+.bigicon{font-size:54px}
+.connect-h{font-family:"Bricolage Grotesque";font-weight:800;font-size:30px;letter-spacing:-.03em;margin:14px 0 6px}
+.muted-p{color:var(--muted);font-size:14px;line-height:1.5}
+
+/* alarm overlay */
+#alarm{position:absolute;inset:0;z-index:80;background:linear-gradient(160deg,#0B6E5F,#06403a);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;padding:34px;text-align:center}
+#alarm.show{display:flex}
+#alarm .time{font-family:"JetBrains Mono";font-size:14px;opacity:.8;letter-spacing:.12em}
+#alarm .pic{width:84px;height:84px;border-radius:26px;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-size:40px;margin:20px 0}
+#alarm h3{font-family:"Bricolage Grotesque";font-size:30px;font-weight:800;margin:0;letter-spacing:-.02em}
+
+/* sheet */
+#sheet{position:absolute;inset:0;z-index:70;background:rgba(10,20,18,.45);display:none;align-items:flex-end}
+#sheet.show{display:flex}
+.sheet-card{background:var(--surface);width:100%;border-radius:24px 24px 0 0;padding:20px 18px max(20px,env(safe-area-inset-bottom));max-height:80%;overflow-y:auto}
+.sheet-h{font-family:"Bricolage Grotesque";font-weight:700;font-size:20px;margin:0 0 4px}
+
+/* report (print) */
+.report{font-size:13px;line-height:1.5}
+.report h4{font-family:"Bricolage Grotesque";margin:14px 0 4px;font-size:15px}
+.bar-track{height:9px;border-radius:9px;background:var(--line-soft);overflow:hidden;margin-top:5px}
+.bar-fill{height:100%;border-radius:9px;background:var(--taken)}
+.mono-box{font-family:"JetBrains Mono";font-size:10.5px;background:#10302B;color:#D7EFE7;border-radius:12px;padding:12px;overflow-x:auto;white-space:pre;line-height:1.5}
+details>summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--primary);list-style:none}
+details>summary::-webkit-details-marker{display:none}
+
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+.cal .d{aspect-ratio:1;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff;font-weight:600}
+
+.toast{position:absolute;bottom:84px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:30px;font-size:13px;font-weight:600;z-index:90;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+
+/* mic button on dose cards */
+.micbtn{flex:0 0 50px;border:1px solid var(--line);background:var(--surface);border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:19px;cursor:pointer}
+.micbtn.care{border-color:#D9D3F4;background:#F6F4FE}
+
+/* voice listening overlay */
+#voice{position:absolute;inset:0;z-index:85;background:rgba(10,22,20,.55);backdrop-filter:blur(3px);display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center}
+#voice.show{display:flex}
+.mic-orb{width:118px;height:118px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;font-size:46px;color:#fff;position:relative}
+.mic-orb.care{background:var(--caregiver)}
+.mic-orb::before,.mic-orb::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--primary);opacity:.6;animation:pulse 1.8s ease-out infinite}
+.mic-orb.care::before,.mic-orb.care::after{border-color:var(--caregiver)}
+.mic-orb::after{animation-delay:.9s}
+@keyframes pulse{0%{transform:scale(1);opacity:.6}100%{transform:scale(1.9);opacity:0}}
+#voice .vmed{color:#fff;font-family:"Bricolage Grotesque";font-weight:700;font-size:20px;margin:22px 0 4px}
+#voice .vheard{color:#fff;min-height:24px;font-size:16px;font-weight:600;opacity:.95}
+#voice .vhint{color:rgba(255,255,255,.8);font-size:12.5px;margin-top:8px;line-height:1.5}
+#voice .vhint b{color:#fff}
+.alarm-mic{width:100%;background:#fff;color:var(--primary-deep);border:none;border-radius:13px;padding:14px;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px}
+@media(prefers-reduced-motion:reduce){.mic-orb::before,.mic-orb::after{animation:none}}
+
+/* partial selection (which meds were NOT taken) */
+#partial{position:absolute;inset:0;z-index:86;background:rgba(10,22,20,.5);display:none;flex-direction:column;justify-content:flex-end}
+#partial.show{display:flex}
+.psel-card{background:var(--surface);border-radius:24px 24px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));max-height:88%;overflow-y:auto}
+.psel-row{display:flex;align-items:center;gap:11px;border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin:8px 0;cursor:pointer;transition:background .1s,border-color .1s}
+.psel-row.no{border-color:var(--missed);background:#FCEFEE}
+.psel-state{margin-left:auto;font-weight:700;font-size:12px;font-family:"JetBrains Mono";white-space:nowrap}
+.psel-state.tk{color:var(--taken)} .psel-state.nt{color:var(--missed)}
+
+/* consent gate */
+#consent{position:absolute;inset:0;z-index:95;background:var(--bg);display:none;flex-direction:column}
+#consent.show{display:flex}
+#consent .ctop{padding:max(20px,env(safe-area-inset-top)) 22px 10px;text-align:center;flex:0 0 auto}
+#consent .cbody{flex:1;overflow-y:auto;padding:4px 22px 10px}
+#consent .cfoot{flex:0 0 auto;padding:12px 22px max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--surface)}
+.legal-h{font-family:"Bricolage Grotesque";font-weight:700;font-size:15px;margin:16px 0 5px}
+.legal-p{font-size:12.5px;line-height:1.6;color:var(--ink);margin:0 0 9px}
+.legal-p b{font-weight:700}
+.consent-item{display:flex;gap:10px;margin:11px 0}
+.consent-item .ci-ic{font-size:18px;flex:0 0 22px;text-align:center}
+.consent-item .ci-t{font-size:13px;font-weight:700;margin-bottom:1px}
+.consent-item .ci-d{font-size:12px;color:var(--muted);line-height:1.5}
+.agree{display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:12.5px;line-height:1.45;margin-bottom:10px}
+.tpl-banner{background:#FBF1DC;border:1px solid #EAD7A6;border-radius:10px;padding:9px 12px;font-size:11.5px;color:#7a5a12;line-height:1.5;margin:4px 0 10px}
+.doc-link{color:var(--primary);text-decoration:underline;cursor:pointer}
+
+@media print{
+  body *{visibility:hidden}
+  #printable,#printable *{visibility:visible}
+  #printable{position:fixed;inset:0;padding:30px;background:#fff;overflow:visible;color:#000}
+}
+</style>
+</head>
+<body>
+<div id="device">
+  <div id="island"></div>
+  <div id="screen">
+    <div class="statusbar"><span id="clock">9:41</span><span>5G &nbsp; ▲ &nbsp; 100% 🔋</span></div>
+    <div id="view"></div>
+    <div id="navwrap"></div>
+  </div>
+  <div id="alarm"></div>
+  <div id="voice"></div>
+  <div id="partial"></div>
+  <div id="consent"></div>
+  <div id="sheet"><div class="sheet-card" id="sheetCard"></div></div>
+  <div id="toast" class="toast"></div>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- safe storage shim (persists locally, no-op in sandbox) ---------- */
+const STORE = (function(){
+  let mem={}, ok=false;
+  try{ const k="__pr"; localStorage.setItem(k,"1"); localStorage.removeItem(k); ok=true; }catch(e){ ok=false; }
+  return {
+    get(k){ try{ return ok?localStorage.getItem(k):mem[k]; }catch(e){ return mem[k]; } },
+    set(k,v){ try{ ok?localStorage.setItem(k,v):(mem[k]=v); }catch(e){ mem[k]=v; } },
+    persistent: ok
+  };
+})();
+
+/* ---------- mock "FHIR" medication list (RxNorm-coded) ---------- */
+/* Times follow the Universal Medication Schedule (UMS) from the IOM 2008 report
+   "Standardizing Medication Labels": four standard intervals — morning, noon, evening, bedtime. */
+const SEED_MEDS = [
+  { id:"m1", rxnorm:"314076", name:"Lisinopril",   strength:"10 mg", icon:"💊", sig:"Take 1 pill in the morning", freq:"QD",  times:["08:00"], confirmed:true,  prn:false, highRisk:false },
+  { id:"m2", rxnorm:"866924", name:"Metoprolol",   strength:"25 mg", icon:"💊", sig:"Take 1 pill in the morning and 1 pill in the evening", freq:"BID", times:["08:00","18:00"], confirmed:true, prn:false, highRisk:false },
+  { id:"m3", rxnorm:"617312", name:"Atorvastatin", strength:"40 mg", icon:"💊", sig:"Take 1 pill at bedtime", freq:"QHS", times:["22:00"], confirmed:true, prn:false, highRisk:false },
+  { id:"m4", rxnorm:"860975", name:"Metformin",    strength:"500 mg",icon:"💊", sig:"Take 1 pill in the morning and 1 pill in the evening, with food", freq:"BID", times:["08:00","18:00"], confirmed:true, prn:false, highRisk:false },
+  { id:"m5", rxnorm:"1364445",name:"Apixaban",     strength:"5 mg",  icon:"🩸", sig:"Take 1 pill in the morning and 1 pill in the evening", freq:"BID", times:["08:00","18:00"], confirmed:true, prn:false, highRisk:true },
+  { id:"m6", rxnorm:"310965", name:"Ibuprofen",    strength:"200 mg",icon:"🩹", sig:"Take as needed for pain", freq:"PRN", times:[], confirmed:true, prn:true, highRisk:false },
+];
+
+/* ---------- Universal Medication Schedule (IOM 2008) ---------- */
+const UMS_DEFAULT = { morning:"08:00", noon:"12:00", evening:"18:00", bedtime:"22:00" };
+const UMS_WINDOW  = { morning:"6–8 AM", noon:"11 AM–1 PM", evening:"4–6 PM", bedtime:"9–11 PM" };
+const UMS_ORDER   = ["morning","noon","evening","bedtime"];
+const FREQ_MAP = { QD:["morning"], DAILY:["morning"], QAM:["morning"], QPM:["evening"],
+  BID:["morning","evening"], TID:["morning","noon","evening"],
+  QID:["morning","noon","evening","bedtime"], QHS:["bedtime"], HS:["bedtime"] };
+function umsTimes(freq){ const ps=FREQ_MAP[(freq||"").toUpperCase()]||["morning"]; return ps.map(p=>S.ums[p]); }
+function toMin(t){ const [h,m]=t.split(":").map(Number); return h*60+m; }
+function periodFor(t){ let best="morning",bd=1e9; UMS_ORDER.forEach(p=>{const d=Math.abs(toMin(t)-toMin(S.ums[p]));if(d<bd){bd=d;best=p;}}); return best; }
+function periodLabel(t){ const p=periodFor(t); return p.charAt(0).toUpperCase()+p.slice(1); }
+
+/* ---------- state ---------- */
+const SCHEMA = 4;
+let S = load();
+function load(){
+  const raw = STORE.get("pr_state");
+  if(raw){ try{ const p=JSON.parse(raw); if(p.schema===SCHEMA) return p; }catch(e){} }
+  return {
+    schema:SCHEMA,
+    consented:false,            // first-use consent gate
+    stage:"connect",            // connect | reconcile | app
+    view:"today",
+    role:"patient",
+    patient:{ name:"Robert Hale", dob:"1951-03-12" },
+    caregiver:{ name:"Maria Hale", relationship:"Daughter", canVerify:true },
+    escalateMins:30,             // notify caregiver after N minutes of no response
+    ums: { ...UMS_DEFAULT },     // Universal Medication Schedule anchors
+    meds: JSON.parse(JSON.stringify(SEED_MEDS)),
+    log: {},                    // key -> {status, loggedAt, by, channel}
+    seeded:false,
+    demoMode:"history"          // history | empty (testing toggle)
+  };
+}
+function save(){ STORE.set("pr_state", JSON.stringify(S)); }
+function resetAll(){ STORE.set("pr_state",""); S = load(); render(); }
+
+/* ---------- date helpers ---------- */
+const pad=n=>String(n).padStart(2,"0");
+function dateKey(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function isoAt(d,hhmm){ const [h,m]=hhmm.split(":").map(Number); const x=new Date(d); x.setHours(h,m,0,0); return x; }
+function fmtTime(hhmm){ let [h,m]=hhmm.split(":").map(Number); const ap=h>=12?"PM":"AM"; h=h%12||12; return `${h}:${pad(m)} ${ap}`; }
+function fmtClock(d){ let h=d.getHours(); const m=d.getMinutes(); const ap=h>=12?"PM":"AM"; h=h%12||12; return `${h}:${pad(m)} ${ap}`; }
+function eventKey(dk,medId,t){ return `${dk}|${medId}|${t}`; }
+
+/* scheduled dose events for a given Date */
+function eventsForDate(d){
+  const dk=dateKey(d), out=[];
+  S.meds.filter(m=>m.confirmed && !m.prn && m.times.length).forEach(m=>{
+    m.times.forEach(t=>{
+      const k=eventKey(dk,m.id,t);
+      const logged=S.log[k];
+      out.push({ key:k, med:m, time:t, when:isoAt(d,t), status: logged?logged.status:"pending", logged });
+    });
+  });
+  return out.sort((a,b)=>a.when-b.when);
+}
+
+/* derive display status for an unlogged event relative to now */
+function displayStatus(ev){
+  if(ev.logged) return ev.logged.status;        // taken | skipped
+  const now=new Date(), diff=(ev.when-now)/60000;
+  if(diff < -60) return "missed";
+  if(diff <= 30) return "due";
+  return "upcoming";
+}
+
+/* ---------- seed 14 days of history for a meaningful dashboard ---------- */
+function seedHistory(){
+  if(S.seeded) return;
+  const today=new Date();
+  for(let back=14;back>=1;back--){
+    const d=new Date(today); d.setDate(d.getDate()-back);
+    eventsForDate(d).forEach(ev=>{
+      const hour=parseInt(ev.time.split(":")[0],10);
+      // evening doses missed more often; ~88% overall
+      const missChance = hour>=18 ? 0.22 : 0.06;
+      const taken = Math.random() > missChance;
+      const by = Math.random()<0.25 ? "caregiver" : "patient";
+      if(taken){
+        // some late (logged 0–90 min after scheduled)
+        const late = Math.random()<0.7 ? Math.floor(Math.random()*20) : 35+Math.floor(Math.random()*70);
+        const logged=new Date(ev.when.getTime()+late*60000);
+        S.log[ev.key]={ status:"taken", loggedAt:logged.toISOString(), by };
+      } else {
+        S.log[ev.key]={ status:"missed", loggedAt:null, by:null };
+      }
+    });
+  }
+  S.seeded=true; S.demoMode="history"; save();
+}
+
+/* ---------- demo data toggle (testing) ---------- */
+function setDemo(mode){
+  S.demoMode=mode; S.log={};
+  if(mode==="history"){ S.seeded=false; seedHistory(); }   // repopulate ~14 days
+  else { S.seeded=true; save(); }                          // empty day; block reseed
+  render(); openSettings();
+  toast(mode==="history"?"Loaded ~14 days of demo history":"Cleared to an empty day");
+}
+
+/* ---------- adherence metrics over N days (incl today's logged) ---------- */
+function metrics(days){
+  const today=new Date();
+  const perMed={}; let sched=0, taken=0, onTime=0, byCare=0, byPt=0;
+  for(let back=days-1;back>=0;back--){
+    const d=new Date(today); d.setDate(d.getDate()-back);
+    eventsForDate(d).forEach(ev=>{
+      // only count doses whose time has passed (or today's logged)
+      if(ev.when>today && !ev.logged) return;
+      sched++;
+      perMed[ev.med.id]=perMed[ev.med.id]||{name:ev.med.name,strength:ev.med.strength,s:0,t:0,miss:0};
+      perMed[ev.med.id].s++;
+      const st=displayStatus(ev);
+      if(st==="taken"){
+        taken++; perMed[ev.med.id].t++;
+        const l=S.log[ev.key];
+        if(l&&l.loggedAt){ const late=(new Date(l.loggedAt)-ev.when)/60000; if(Math.abs(late)<=60) onTime++; }
+        else onTime++;
+        if(l&&l.by==="caregiver") byCare++; else byPt++;
+      } else if(st==="missed"||st==="skipped"){ perMed[ev.med.id].miss++; }
+    });
+  }
+  return { sched, taken, onTime, byCare, byPt,
+    pdc: sched?Math.round(taken/sched*100):0,
+    onTimeRate: taken?Math.round(onTime/taken*100):0, perMed };
+}
+
+/* ===================================================================== */
+/* RENDER                                                                */
+/* ===================================================================== */
+function render(){
+  if(!S.consented){ showConsent(); }
+  const v=document.getElementById("view");
+  const nav=document.getElementById("navwrap");
+  if(S.stage==="connect"){ v.innerHTML=screenConnect(); nav.innerHTML=""; return; }
+  if(S.stage==="reconcile"){ v.innerHTML=screenReconcile(); nav.innerHTML=""; return; }
+  // app
+  v.innerHTML = `<div class="topbar">
+      <div class="brand"><span class="b-cap"></span>Pill Reminderz</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="role-pill ${S.role==='caregiver'?'care':''}" onclick="toggleRole()">${S.role==='caregiver'?'👨‍👩‍👧 Family':'🙂 '+S.patient.name.split(' ')[0]}</button>
+        <button class="iconbtn" onclick="openSettings()">⚙️</button>
+      </div></div>
+    <div class="body" id="body">${ S.view==="today"?screenToday(): S.view==="meds"?screenMeds(): S.view==="adherence"?screenAdherence(): screenShare() }</div>`;
+  nav.innerHTML = navBar();
+}
+function navBar(){
+  const item=(id,ic,lbl)=>`<button class="${S.view===id?'on':''}" onclick="go('${id}')"><span class="ic">${ic}</span>${lbl}</button>`;
+  return `<div class="nav">${item("today","🏠","Today")}${item("meds","💊","Meds")}${item("adherence","📊","Adherence")}${item("share","📤","Share")}</div>`;
+}
+function go(view){ S.view=view; save(); render(); }
+
+/* ---------- CONNECT ---------- */
+function screenConnect(){
+  return `<div class="center-screen">
+    <div class="brand" style="justify-content:center;font-size:24px;margin-bottom:6px"><span class="b-cap"></span>Pill Reminderz</div>
+    <div class="bigicon">🔗</div>
+    <div class="connect-h">Connect your records</div>
+    <p class="muted-p">Securely sign in to your healthcare provider to bring in your current medication list. We never see your password.</p>
+    <div class="card" style="text-align:left;cursor:pointer" onclick="connect()">
+      <div class="row"><div class="pilldot" style="background:#E9F3F0">🏥</div>
+        <div style="flex:1"><div class="name">Emory Healthcare</div><div class="sub">MyChart · Epic · SMART on FHIR</div></div><span style="color:var(--muted)">›</span></div>
+    </div>
+    <div class="card" style="text-align:left;cursor:pointer" onclick="connect()">
+      <div class="row"><div class="pilldot" style="background:#FCEAE0">🔍</div>
+        <div style="flex:1"><div class="name">Find another provider</div><div class="sub">Search 5,000+ systems</div></div><span style="color:var(--muted)">›</span></div>
+    </div>
+    <button class="btn primary" style="margin-top:10px" onclick="connect()">🔒 Sign in securely</button>
+    <p style="font-size:11px;color:var(--muted);margin-top:12px">Prototype · OAuth 2.0 + PKCE simulated · no real data leaves this device</p>
+  </div>`;
+}
+function connect(){
+  toast("Authorizing… pulling medication list");
+  setTimeout(()=>{ S.stage="reconcile"; save(); render(); },900);
+}
+
+/* ---------- RECONCILE ---------- */
+function screenReconcile(){
+  const rows=S.meds.map(m=>{
+    const chips = m.prn ? `<span class="badge b-prn">no alarm (PRN)</span>`
+      : m.times.map((t,i)=>`<span style="display:inline-flex;flex-direction:column;align-items:center;gap:2px"><input type="time" value="${t}" onchange="setTime('${m.id}',${i},this.value)"><span style="font-size:9.5px;color:var(--primary);font-family:JetBrains Mono;font-weight:600">${periodLabel(t)}</span></span>`).join("");
+    return `<div class="card">
+      <div class="row">
+        <div class="check ${m.confirmed?'on':''}" onclick="toggleMed('${m.id}')">${m.confirmed?'✓':''}</div>
+        <div class="pilldot" style="background:${m.highRisk?'#FBE6E4':'#E9F3F0'}">${m.icon}</div>
+        <div style="flex:1"><div class="name">${m.name} ${m.strength}</div><div class="sub">${m.sig}</div>
+          ${m.highRisk?'<span class="badge b-miss" style="margin-top:5px;display:inline-block">⚠ high-risk · verify with care team</span>':''}</div>
+      </div>
+      ${m.confirmed ? `<div class="timechips">${chips}</div>`:''}
+    </div>`;
+  }).join("");
+  const ready = S.meds.every(m=> !m.confirmed || m.prn || m.times.length>0 );
+  return `<div class="topbar"><div><div class="eyebrow" style="margin:0">Step 2 of 2</div><div class="h2">Confirm your meds</div></div></div>
+    <div class="body">
+      <p class="sub" style="margin:0 0 8px">We found ${S.meds.length} medications. Uncheck any you've stopped, and adjust times if needed.</p>
+      <div class="card" style="background:#EAF4F1;border-color:#C9E2DA"><div class="sub" style="color:var(--primary-deep)">⏱ Reminder times follow the <b>Universal Medication Schedule</b> — the four standard intervals (morning, noon, evening, bedtime) recommended by the Institute of Medicine to make regimens easier to follow. Your provider's specific instructions always take priority.</div></div>
+      ${rows}
+      <button class="btn primary" style="margin:8px 0 24px" ${ready?'':'disabled'} onclick="finishReconcile()">Confirm &amp; set reminders</button>
+    </div>`;
+}
+function toggleMed(id){ const m=S.meds.find(x=>x.id===id); m.confirmed=!m.confirmed; save(); render(); }
+function setTime(id,i,val){ const m=S.meds.find(x=>x.id===id); m.times[i]=val; save(); render(); }
+function addTime(id,val){ const m=S.meds.find(x=>x.id===id); if(val){ m.times=[val]; save(); render(); } }
+function finishReconcile(){ S.stage="app"; S.view="today"; seedHistory(); save(); render(); scheduleTodayAlarms(); requestNotif(); }
+
+/* ---------- UMS period grouping + plain-language helpers ---------- */
+const PERIOD_TIP = {
+  morning:"Best taken with or just after breakfast.",
+  noon:"Take around lunchtime.",
+  evening:"Best taken with or just after dinner.",
+  bedtime:"Take before you go to sleep."
+};
+const PERIOD_NAME = { morning:"Morning medicines", noon:"Midday medicines", evening:"Evening medicines", bedtime:"Bedtime medicines" };
+
+function periodGroups(d){
+  const evs=eventsForDate(d), map={};
+  evs.forEach(ev=>{ const p=periodFor(ev.time); (map[p]=map[p]||{period:p,events:[]}).events.push(ev); });
+  const now=new Date();
+  return UMS_ORDER.filter(p=>map[p]).map(p=>{
+    const g=map[p];
+    g.time=g.events.map(e=>e.time).sort()[0];
+    g.total=g.events.length;
+    g.takenCount=g.events.filter(e=>displayStatus(e)==="taken").length;
+    g.pending=g.events.filter(e=>!e.logged);
+    g.anyVoice=g.events.some(e=>e.logged&&e.logged.channel==="voice");
+    g.byCare=g.events.some(e=>e.logged&&e.logged.by==="caregiver");
+    g.lastLogged=g.events.map(e=>e.logged&&e.logged.loggedAt).filter(Boolean).sort().pop();
+    if(g.pending.length===0){ g.status=g.takenCount>0?"taken":"skipped"; }
+    else { const diff=(isoAt(d,g.time)-now)/60000; g.status=diff<-60?"missed":diff<=30?"due":"upcoming"; }
+    return g;
+  });
+}
+function groupByPeriod(period,d){ return periodGroups(d||new Date()).find(g=>g.period===period); }
+
+/* batch verification across a whole UMS time period */
+function takePeriod(period,channel){ const g=groupByPeriod(period); if(!g)return; const now=new Date().toISOString();
+  g.pending.forEach(ev=>{ S.log[ev.key]={status:"taken",loggedAt:now,by:S.role,channel:channel||"touch"}; }); save(); render();
+  toast((S.role==="caregiver"?"Confirmed for "+S.patient.name.split(' ')[0]:"Nice — all set")+(channel==="voice"?" 🎤":" ✓")); }
+function skipPeriod(period,channel){ const g=groupByPeriod(period); if(!g)return; const now=new Date().toISOString();
+  g.pending.forEach(ev=>{ S.log[ev.key]={status:"skipped",loggedAt:now,by:S.role,channel:channel||"touch"}; }); save(); render(); toast("Skipped"); }
+function snoozePeriod(period){ closeAlarm(); toast("Okay — I'll remind you in 15 minutes"); setTimeout(()=>{ const g=groupByPeriod(period); if(g&&g.pending.length) showAlarm(period); },15*60*1000); }
+
+/* adaptive timing — average lateness for a period from history */
+function periodAvgDelay(period){ let sum=0,n=0; Object.keys(S.log).forEach(k=>{ const l=S.log[k]; if(!l||l.status!=="taken"||!l.loggedAt)return; const p=k.split("|"); if(periodFor(p[2])!==period)return; const delay=(new Date(l.loggedAt)-isoAt(new Date(p[0]),p[2]))/60000; if(delay>=0&&delay<360){sum+=delay;n++;} }); return n>=5?Math.round(sum/n):null; }
+function suggestionForToday(){ for(const g of periodGroups(new Date())){ if(S._dismiss&&S._dismiss[g.period])continue; const avg=periodAvgDelay(g.period); if(avg!=null&&avg>=45){ const m=Math.round((toMin(S.ums[g.period])+avg)/5)*5; return {period:g.period, newTime:pad(Math.floor(m/60)%24)+":"+pad(m%60)}; } } return null; }
+function applySuggestion(period,newTime){ S.ums[period]=newTime; S.meds.forEach(m=>{ if(!m.prn) m.times=m.times.map(t=>periodFor(t)===period?newTime:t); }); save(); render(); toast("Moved your "+period+" reminder to "+fmtTime(newTime)); }
+function dismissSuggestion(period){ S._dismiss=S._dismiss||{}; S._dismiss[period]=true; save(); render(); }
+
+/* ---------- TODAY ---------- */
+function screenToday(){
+  const now=new Date();
+  const groups=periodGroups(now);
+  const evs=eventsForDate(now);
+  const sched=evs.length, taken=evs.filter(e=>displayStatus(e)==="taken").length;
+  const pct=sched?Math.round(taken/sched*100):0;
+  const isCare=S.role==="caregiver";
+  const hour=now.getHours();
+  const hello=hour<12?"Good morning":hour<17?"Good afternoon":"Good evening";
+  const ring=`<div class="ring" style="background:conic-gradient(var(--taken) 0 ${pct}%, var(--line-soft) ${pct}% 100%)">
+      <div class="inner"><div class="big" style="color:var(--taken)">${taken}/${sched}</div><div class="lbl">medicines taken</div></div></div>`;
+
+  const periodCard=(g)=>{
+    const done = g.status==="taken"||g.status==="skipped";
+    const overdue = g.status==="missed";
+    const accent = done?"var(--taken)":overdue?"var(--missed)":g.status==="due"?"var(--accent)":"var(--line)";
+    const n=g.pending.length||g.total;
+    const medList=g.events.map(e=>`<div class="row" style="gap:8px;margin:5px 0;align-items:flex-start">
+        <span style="font-size:18px;line-height:1.2">${e.med.icon}</span>
+        <div style="flex:1"><span style="font-weight:700;font-size:14px">${e.med.name} ${e.med.strength}</span>${e.med.highRisk?' <span class="badge b-miss">⚠ extra care</span>':''}
+          <div class="sub" style="font-size:11.5px">${e.med.sig}</div></div>
+        ${e.logged?`<span class="badge ${e.logged.status==='taken'?'b-taken':'b-prn'}">${e.logged.status==='taken'?'✓ took':'skipped'}</span>`:''}
+      </div>`).join("");
+    let header,actions="";
+    if(done){
+      if(g.status==="skipped"){ header=`<div class="sub" style="color:var(--muted);font-weight:700;font-size:13px">Skipped at ${fmtClock(new Date(g.lastLogged))}</div>`; }
+      else { const who=g.byCare?`${S.caregiver.name.split(' ')[0]} confirmed`:"You took these";
+        header=`<div class="sub" style="color:var(--taken);font-weight:700;font-size:13px">✓ ${who} at ${fmtClock(new Date(g.lastLogged))}${g.anyVoice?' · 🎤 by voice':''}</div>`; }
+    } else {
+      const yesLabel = isCare ? (n>1?"Yes — all taken":"Yes — taken") : (n>1?"Yes — I took them all":"Yes — I took it");
+      const missLabel = n>1 ? "I missed some" : "No, not yet";
+      const cls = isCare?"care":"accent";
+      header = overdue
+        ? `<div class="sub" style="color:var(--missed);font-weight:700;font-size:13px">⚠ Not taken yet — did you take ${n>1?'them':'it'}?</div>`
+        : `<div class="sub" style="font-size:13px">Did you take ${n>1?'all '+n+' medicines':'your medicine'}?</div>`;
+      actions = `<button class="btn ${cls}" style="margin-top:10px;font-size:16px;padding:15px" onclick="takePeriod('${g.period}')">✓ ${yesLabel}</button>
+        <div class="btnrow" style="margin-top:8px">
+          <button class="micbtn ${isCare?'care':''}" style="flex:0 0 56px" title="Answer by voice" onclick="startVoice('${g.period}')">🎤</button>
+          <button class="btn ghost" onclick="${n>1?`openPartial('${g.period}',{})`:`skipPeriod('${g.period}')`}">${missLabel}</button>
+          <button class="btn ghost" style="flex:0 0 64px" onclick="snoozePeriod('${g.period}')">Later</button></div>`;
+    }
+    return `<div class="card" style="border-color:${accent};${(g.status==='due'||overdue)?'border-width:2px;':''}">
+      <div class="row" style="justify-content:space-between">
+        <div class="name" style="font-size:17px">${PERIOD_NAME[g.period]}</div>
+        <span class="badge ${done?'b-taken':overdue?'b-miss':g.status==='due'?'b-due':'b-soon'}">${fmtTime(g.time)} · ${g.total} ${g.total>1?'pills':'pill'}</span></div>
+      ${!done?`<div class="sub" style="font-size:11.5px;margin-top:2px">💡 ${PERIOD_TIP[g.period]}</div>`:''}
+      <div style="margin:8px 0 2px">${medList}</div>
+      ${header}${actions}</div>`;
+  };
+
+  const pendingGroups=groups.filter(g=>!(g.status==="taken"||g.status==="skipped"));
+  const doneGroups=groups.filter(g=>g.status==="taken"||g.status==="skipped");
+  const overdueGroups=groups.filter(g=>g.status==="missed");
+  const sug=suggestionForToday();
+  const sugBanner = sug ? `<div class="card" style="background:#EAF4F1;border-color:#C9E2DA">
+      <div class="sub" style="color:var(--primary-deep)">💡 You usually take your ${sug.period} medicines around ${fmtTime(sug.newTime)}. Want to move that reminder?</div>
+      <div class="btnrow" style="margin-top:8px"><button class="btn primary" style="padding:9px;font-size:13px" onclick="applySuggestion('${sug.period}','${sug.newTime}')">Move to ${fmtTime(sug.newTime)}</button><button class="btn ghost" style="padding:9px;font-size:13px" onclick="dismissSuggestion('${sug.period}')">No thanks</button></div></div>`:"";
+
+  const careBanner = isCare && overdueGroups.length ? `<div class="card" style="background:#F0EEFB;border-color:#D9D3F4">
+      <div class="sub" style="color:var(--caregiver);font-weight:700">⚠ ${S.patient.name.split(' ')[0]} hasn't confirmed their ${overdueGroups.map(g=>g.period).join(" and ")} medicines</div>
+      <div class="sub" style="margin-top:3px">You were alerted after ${S.escalateMins||30} minutes. You can mark them taken below, or check in.</div></div>`:"";
+
+  return `<div class="sub" style="margin:2px 2px 0;font-size:13px">${hello}${!isCare?', '+S.patient.name.split(' ')[0]:''} 👋${isCare?' · helping '+S.patient.name.split(' ')[0]:''}</div>
+    ${careBanner}${ring}
+    <div class="sub" style="text-align:center;margin-top:-4px">${taken} of ${sched} medicines taken today</div>
+    <div style="text-align:center;display:flex;gap:8px;justify-content:center;margin-top:10px"><button class="btn ghost" style="width:auto;padding:9px 14px;font-size:13px" onclick="testAlarm()">🔔 Test reminder</button><button class="btn ghost" style="width:auto;padding:9px 14px;font-size:13px" onclick="voiceCheck()">🎤 Confirm by voice</button></div>
+    ${sugBanner}
+    ${pendingGroups.length?`<div class="eyebrow">To take</div>${pendingGroups.map(periodCard).join("")}`:`<div class="card" style="text-align:center"><div style="font-size:32px">🎉</div><div class="name">All caught up</div><div class="sub">You've taken everything scheduled so far today.</div></div>`}
+    ${doneGroups.length?`<div class="eyebrow">Done</div>${doneGroups.map(periodCard).join("")}`:""}
+    <div class="card" style="background:none;border:none;text-align:center;margin:6px 0 0;padding:6px"><div style="font-size:10.5px;color:var(--muted);line-height:1.5">Not medical advice · a reminder tool. In an emergency call <b>911</b>. <a href="#" onclick="openLegal();return false" style="color:var(--primary);text-decoration:none">Privacy &amp; terms</a></div></div>
+    <div style="height:14px"></div>`;
+}
+
+/* low-level single-dose helpers (kept for reuse) */
+function takeDose(key,channel){ S.log[key]={status:"taken",loggedAt:new Date().toISOString(),by:S.role,channel:channel||"touch"}; save(); render(); }
+function skip(key,channel){ S.log[key]={status:"skipped",loggedAt:new Date().toISOString(),by:S.role,channel:channel||"touch"}; save(); render(); }
+function findEvent(key){ return eventsForDate(new Date()).find(e=>e.key===key); }
+
+/* ---------- MEDS ---------- */
+function screenMeds(){
+  const rows=S.meds.map(m=>{
+    const sched=m.prn?'As needed (no alarm)':(m.times.length?m.times.map(t=>`${periodLabel(t)} ${fmtTime(t)}`).join(" · "):'No time set');
+    return `<div class="card"><div class="row">
+      <div class="pilldot" style="background:${m.highRisk?'#FBE6E4':'#E9F3F0'}">${m.icon}</div>
+      <div style="flex:1"><div class="name">${m.name} ${m.strength}</div><div class="sub">${m.sig}</div>
+        <div class="sub" style="margin-top:3px">⏰ ${sched}</div>
+        <div class="sub" style="font-family:JetBrains Mono;font-size:10.5px;margin-top:2px">RxNorm ${m.rxnorm}${m.prn?'':' · '+m.freq}</div>
+        ${m.highRisk?'<span class="badge b-miss" style="margin-top:6px;display:inline-block">⚠ high-risk class</span>':''}
+        ${!m.confirmed?'<span class="badge b-prn" style="margin-top:6px;display:inline-block">not currently taking</span>':''}</div>
+    </div></div>`;
+  }).join("");
+  return `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px"><div class="h2">Medications</div><span class="sub">from Emory · Epic</span></div>
+    <p class="sub" style="margin:4px 2px 4px">Pulled via SMART on FHIR. Times use the Universal Medication Schedule (IOM).</p>
+    ${rows}
+    <button class="btn ghost" style="margin:6px 0 8px" onclick="resync()">🔄 Re-sync from provider</button>
+    <button class="btn ghost" style="margin:0 0 24px" onclick="resetUMS()">⏱ Reset times to UMS defaults</button>`;
+}
+function resync(){ toast("Re-pulled medication list — no changes"); }
+function resetUMS(){ S.meds.forEach(m=>{ if(!m.prn) m.times=umsTimes(m.freq); }); save(); render(); toast("Reminder times reset to UMS defaults"); }
+
+/* ---------- ADHERENCE ---------- */
+function screenAdherence(){
+  const wins=[7,14,30]; const w = S._win||14;
+  const M=metrics(w);
+  const tabs=wins.map(n=>`<button class="btn ${n===w?'primary':'ghost'}" style="padding:8px;font-size:13px" onclick="setWin(${n})">${n}d</button>`).join("");
+  const perMed=Object.values(M.perMed).map(p=>{
+    const pct=p.s?Math.round(p.t/p.s*100):0;
+    const color=pct>=85?'var(--taken)':pct>=70?'var(--amber)':'var(--missed)';
+    return `<div class="card"><div class="row"><div style="flex:1"><div class="name" style="font-size:14px">${p.name} ${p.strength}</div>
+      <div class="sub">${p.t} of ${p.s} doses · ${p.miss} missed</div></div>
+      <div style="font-family:Bricolage Grotesque;font-weight:800;font-size:22px;color:${color}">${pct}%</div></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div></div>`;
+  }).join("");
+
+  // 14-day overall heat strip
+  const today=new Date(); const cells=[];
+  for(let back=w-1;back>=0;back--){ const d=new Date(today);d.setDate(d.getDate()-back);
+    const evs=eventsForDate(d).filter(e=>e.when<=today||e.logged);
+    const t=evs.filter(e=>displayStatus(e)==="taken").length;
+    const pct=evs.length?t/evs.length:1;
+    const c = !evs.length?'#E9EFED': pct>=0.85?'#1C9E76':pct>=0.5?'#E29A2A':'#D24B45';
+    cells.push(`<div class="d" style="background:${c}">${d.getDate()}</div>`);
+  }
+
+  return `<div class="h2" style="margin-top:4px">Adherence</div>
+    <div class="btnrow" style="margin:10px 0">${tabs}</div>
+    <div class="card"><div class="row" style="justify-content:space-around;text-align:center">
+      <div><div style="font-family:Bricolage Grotesque;font-weight:800;font-size:30px;color:var(--taken)">${M.pdc}%</div><div class="sub">taken</div></div>
+      <div><div style="font-family:Bricolage Grotesque;font-weight:800;font-size:30px">${M.onTimeRate}%</div><div class="sub">on time</div></div>
+      <div><div style="font-family:Bricolage Grotesque;font-weight:800;font-size:30px">${M.taken}</div><div class="sub">of ${M.sched}</div></div>
+    </div></div>
+    <div class="eyebrow">Daily overview (last ${w} days)</div>
+    <div class="card"><div class="cal">${cells.join("")}</div>
+      <div class="sub" style="margin-top:8px;display:flex;gap:12px"><span>🟩 ≥85%</span><span>🟧 50–84%</span><span>🟥 &lt;50%</span></div></div>
+    <div class="eyebrow">By medication</div>
+    ${perMed}
+    <div class="card" style="background:var(--surface-2)"><div class="sub">Confirmed by: <b>${M.byPt}</b> patient · <b style="color:var(--caregiver)">${M.byCare}</b> family. All entries are self-report, not directly observed.</div></div>
+    <div style="height:14px"></div>`;
+}
+function setWin(n){ S._win=n; render(); }
+
+/* ---------- SHARE ---------- */
+function screenShare(){
+  const w=S._shareWin||30; const M=metrics(w);
+  const lines=Object.values(M.perMed).map(p=>{const pct=p.s?Math.round(p.t/p.s*100):0;return `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${p.name} ${p.strength}</span><span><b>${pct}%</b> · ${p.miss} missed</span></div>`;}).join("");
+  return `<div class="h2" style="margin-top:4px">Share report</div>
+    <p class="sub" style="margin:4px 2px 6px">Patient-initiated. Generates a PDF and a FHIR Bundle for the physician you choose.</p>
+    <div class="card"><div class="eyebrow" style="margin:0 0 6px">Date range</div>
+      <div class="btnrow">${[7,14,30].map(n=>`<button class="btn ${n===w?'primary':'ghost'}" style="padding:9px;font-size:13px" onclick="setShareWin(${n})">${n} days</button>`).join("")}</div></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 6px">Send to</div>
+      <div class="row"><div class="pilldot" style="background:#E9F3F0">👩‍⚕️</div>
+      <div><div class="name" style="font-size:14px">Dr. L. DiFrancesco</div><div class="sub">Emory Healthcare · Internal Medicine</div></div></div></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 6px">Preview</div>
+      <div style="font-size:14px;font-weight:700;margin-bottom:6px">${M.pdc}% overall adherence · ${M.taken}/${M.sched} doses</div>${lines}</div>
+    <button class="btn primary" onclick="openReport()">📄 Generate &amp; preview report</button>
+    <p style="font-size:11px;color:var(--muted);text-align:center;margin:10px 0 24px">Patient-confirmed adherence · self-report data</p>`;
+}
+function setShareWin(n){ S._shareWin=n; render(); }
+
+/* ---------- REPORT (printable + FHIR bundle) ---------- */
+function openReport(){
+  const w=S._shareWin||30; const M=metrics(w);
+  const range=(()=>{const e=new Date();const s=new Date();s.setDate(s.getDate()-w+1);const f=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});return `${f(s)} – ${f(e)}, ${e.getFullYear()}`;})();
+  const lead=(()=>{const arr=Object.values(M.perMed).sort((a,b)=>(a.t/a.s)-(b.t/b.s));const worst=arr[0];if(!worst)return"";const pct=Math.round(worst.t/worst.s*100);return `${worst.name} ${pct}% taken, ${worst.miss} missed`;})();
+  const rows=Object.values(M.perMed).map(p=>{const pct=p.s?Math.round(p.t/p.s*100):0;const color=pct>=85?'var(--taken)':pct>=70?'var(--amber)':'var(--missed)';return `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><b>${p.name} ${p.strength}</b><span style="color:${color}"><b>${pct}%</b></span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div><div class="sub">${p.t}/${p.s} taken · ${p.miss} missed</div></div>`;}).join("");
+  const bundle = buildBundle(w);
+  const voiceCount=(()=>{const today=new Date();let c=0;for(let b=w-1;b>=0;b--){const d=new Date(today);d.setDate(d.getDate()-b);eventsForDate(d).forEach(ev=>{if(ev.logged&&ev.logged.channel==="voice")c++;});}return c;})();
+  document.getElementById("sheetCard").innerHTML = `<div id="printable" class="report">
+      <div style="display:flex;justify-content:space-between;align-items:start"><div><div class="brand" style="font-size:16px"><span class="b-cap"></span>Pill Reminderz</div><div class="sub">Medication adherence report</div></div>
+      <button class="iconbtn" onclick="closeSheet()" style="visibility:visible">✕</button></div>
+      <h4 style="margin-top:14px">${S.patient.name} · DOB ${S.patient.dob}</h4>
+      <div class="sub">Reporting period: ${range} · Generated ${new Date().toLocaleDateString()}</div>
+      <div class="card" style="background:var(--surface-2);margin:12px 0"><b>Summary:</b> ${M.pdc}% overall adherence (${M.taken}/${M.sched} scheduled doses), ${M.onTimeRate}% taken on time. Lowest: ${lead}.</div>
+      <h4>By medication</h4>${rows}
+      <h4>Notes</h4><p class="sub">Adherence is patient/caregiver self-report (tap- or voice-confirmed), not directly observed therapy. ${M.byCare} of ${M.taken} taken doses were family-verified${voiceCount?`; ${voiceCount} confirmed by voice`:''}.</p>
+      <details style="margin-top:10px"><summary>View FHIR Bundle (MedicationAdministration)</summary><div class="mono-box">${esc(JSON.stringify(bundle,null,2).slice(0,1400))}${JSON.stringify(bundle).length>1400?'\n  … '+(bundle.entry.length)+' entries total':''}</div></details>
+    </div>
+    <div class="card" style="background:#F0EEFB;border-color:#D9D3F4;margin-top:12px"><div class="eyebrow" style="margin:0 0 5px;color:var(--caregiver)">Authorization to disclose</div>
+      <label class="agree"><span class="check ${S._auth?'on':''}" id="authChk" onclick="toggleAuth()">${S._auth?'✓':''}</span>
+      <span>I authorize Pill Reminderz to disclose my medication adherence report for the period above to <b>Dr. L. DiFrancesco</b>. I understand this is a disclosure I am directing, that I may revoke it for future sharing, and that the recipient may keep a copy. This is self-reported data.</span></label></div>
+    <div class="btnrow" style="margin-top:12px"><button class="btn primary" onclick="window.print()">🖨 Print / Save PDF</button><button class="btn ghost" id="sendBtn" ${S._auth?'':'disabled'} onclick="sendReport()">Send securely</button></div>`;
+  document.getElementById("sheet").classList.add("show");
+}
+function toggleAuth(){ S._auth=!S._auth; const c=document.getElementById("authChk"); c.classList.toggle("on",S._auth); c.textContent=S._auth?"✓":""; const b=document.getElementById("sendBtn"); if(b) b.disabled=!S._auth; }
+function sendReport(){ if(!S._auth){ toast("Please authorize the disclosure first"); return; } S._auth=false; closeSheet(); toast("Secure link sent to Dr. DiFrancesco ✓"); }
+
+function buildBundle(days){
+  const today=new Date(); const entry=[];
+  for(let back=days-1;back>=0;back--){ const d=new Date(today);d.setDate(d.getDate()-back);
+    eventsForDate(d).forEach(ev=>{ if(ev.when>today&&!ev.logged)return; const st=displayStatus(ev);
+      entry.push({ resource:{ resourceType:"MedicationAdministration",
+        status: st==="taken"?"completed":"not-done",
+        medicationCodeableConcept:{coding:[{system:"http://www.nlm.nih.gov/research/umls/rxnorm",code:ev.med.rxnorm,display:`${ev.med.name} ${ev.med.strength}`}]},
+        subject:{reference:"Patient/robert-hale"},
+        effectiveDateTime:(ev.logged&&ev.logged.loggedAt)||ev.when.toISOString(),
+        performer:[{actor:{display:(ev.logged&&ev.logged.by==="caregiver")?S.caregiver.name:S.patient.name}}],
+        ...(st!=="taken"&&{statusReason:[{text:st}]}) }});
+    });
+  }
+  return { resourceType:"Bundle", type:"collection", timestamp:new Date().toISOString(), entry };
+}
+
+/* ---------- alarm / notifications ---------- */
+function requestNotif(){ try{ if("Notification" in window && Notification.permission==="default") Notification.requestPermission(); }catch(e){} }
+function fireNotif(title,body){ try{ if("Notification" in window && Notification.permission==="granted") new Notification(title,{body,icon:""}); }catch(e){} }
+function scheduleTodayAlarms(){
+  if(S.stage!=="app")return;
+  const now=new Date();
+  periodGroups(now).forEach(g=>{ if(!g.pending.length)return; const ms=isoAt(now,g.time)-now;
+    if(ms>0 && ms<12*3600*1000){ setTimeout(()=>{ const cur=groupByPeriod(g.period); if(cur&&cur.pending.length) showAlarm(g.period); },ms); } });
+}
+function testAlarm(){ const g=periodGroups(new Date()).find(x=>x.pending.length)||periodGroups(new Date())[0]; if(g) showAlarm(g.period); else toast("No medicines scheduled today"); }
+function voiceCheck(){ if(!VOICE_OK){ toast("Voice not supported in this browser"); return; } const g=periodGroups(new Date()).find(x=>x.pending.length)||periodGroups(new Date())[0]; if(g) startVoice(g.period); else toast("No medicines scheduled today"); }
+
+let ALARM_PERIOD=null;
+function showAlarm(period){
+  const g=groupByPeriod(period); if(!g||!g.pending.length){ closeAlarm(); return; }
+  ALARM_PERIOD=period;
+  const n=g.pending.length; const many=n>1;
+  fireNotif(`Time for your ${period} medicines`, `${n} ${many?'pills':'pill'} to take`);
+  try{ if(navigator.vibrate) navigator.vibrate([300,150,300,150,300]); }catch(e){}  // haptic
+  const list=g.pending.map(e=>`${e.med.name} ${e.med.strength}`).join("<br>");
+  document.getElementById("alarm").innerHTML=`<div class="time">${new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase()} · ${fmtTime(g.time)}</div>
+    <div class="pic">💊</div><h3>Time for your<br>${period} medicines</h3>
+    <p style="font-size:15px;opacity:.92;margin:10px 18px;line-height:1.5">${many?`You have ${n} pills to take:`:'Take this medicine:'}<br><b>${list}</b></p>
+    <p style="font-size:14px;opacity:.95;margin:8px 18px 0;font-weight:700">Did you take ${many?'all of them':'it'}?</p>
+    <div style="width:100%;margin-top:12px">
+      <button class="alarm-mic" onclick="startVoice('${period}')">🎤 Answer out loud</button>
+      <button class="btn" style="background:rgba(255,255,255,.2);color:#fff;margin-top:9px;font-size:17px;padding:16px" onclick="alarmTake()">✓ Yes — I took ${many?'them all':'it'}</button>
+      <div class="btnrow" style="margin-top:9px">
+        <button class="btn" style="background:rgba(255,255,255,.12);color:#fff" onclick="alarmMissed()">${many?'No — I missed some':'No — not yet'}</button>
+        <button class="btn" style="background:transparent;color:rgba(255,255,255,.8)" onclick="snoozePeriod('${period}')">Later</button></div></div>`;
+  document.getElementById("alarm").classList.add("show");
+  // multi-modal: ask aloud, then listen hands-free (best-effort)
+  speak(`Did you take all your ${period} medicines? Say yes, or say no to choose which ones you did not take.`, ()=>{ if(VOICE_OK) startVoice(period,true); });
+}
+function alarmTake(){ if(ALARM_PERIOD)takePeriod(ALARM_PERIOD); closeAlarm(); }
+function alarmMissed(){ const p=ALARM_PERIOD; const g=groupByPeriod(p); if(g&&g.total>1){ openPartial(p,{}); } else { skipPeriod(p); closeAlarm(); } }
+function closeAlarm(){ stopVoice(); try{speechSynthesis.cancel();}catch(e){} document.getElementById("alarm").classList.remove("show"); }
+
+/* ---------- voice verification (Web Speech API) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const VOICE_OK = !!SR;
+let rec=null, VPERIOD=null;
+function speak(text,done){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.rate=.95; u.onend=()=>done&&done(); u.onerror=()=>done&&done(); speechSynthesis.speak(u);}catch(e){ done&&done(); } }
+
+// "Did you take all of them?" -> all / partial / snooze
+function classifyAllTaken(text, meds){
+  const t=text.toLowerCase();
+  if(/\b(snooze|later|not yet|in a bit|remind me)\b/.test(t)) return {kind:"snooze"};
+  const named = meds.filter(m=> t.includes(m.name.toLowerCase()));
+  const no=/\b(no|nope|not all|didn'?t|did not|haven'?t|have not|some|only|missed|skip|forgot)\b/.test(t);
+  const yes=/\b(yes|yep|yeah|yup|all of them|took them all|everything|i did|i took|correct|all|done)\b/.test(t);
+  if(no) return {kind:"partial", named};
+  if(yes && !named.length) return {kind:"all"};
+  if(named.length) return {kind:"partial", named};   // naming meds = the ones not taken
+  return {kind:"unknown"};
+}
+// inside the partial step: med names to mark, plus "done"/"none"
+function classifyNames(text, meds){
+  const t=text.toLowerCase();
+  const done=/\b(done|finished|that'?s all|that is all|complete|save|okay|nothing else)\b/.test(t);
+  const none=/\b(none|all taken|took them all|nothing|no others|all of them)\b/.test(t);
+  const named = meds.filter(m=> t.includes(m.name.toLowerCase()));
+  return {named, done, none};
+}
+
+function startVoice(period){
+  if(!VOICE_OK){ toast("Voice not supported in this browser"); return; }
+  const g=groupByPeriod(period); if(!g){ toast("Nothing to confirm"); return; }
+  VPERIOD=period;
+  const care=S.role==="caregiver";
+  const list=(g.pending.length?g.pending:g.events).map(e=>e.med.name).join(", ");
+  document.getElementById("voice").innerHTML=`
+    <div class="mic-orb ${care?'care':''}">🎤</div>
+    <div class="vmed">Did you take all your<br>${period} medicines?</div>
+    <div class="sub" style="color:#fff;opacity:.85;font-size:12.5px;margin-top:6px">${list}</div>
+    <div class="vheard" id="vheard" style="margin-top:10px">Listening…</div>
+    <div class="vhint">Say <b>&ldquo;Yes&rdquo;</b>, <b>&ldquo;No&rdquo;</b>, or the name(s) you didn't take</div>
+    <button class="btn ghost" style="width:auto;display:inline-block;margin-top:20px;padding:10px 20px" onclick="stopVoice(true)">Cancel</button>`;
+  document.getElementById("voice").classList.add("show");
+  const meds=g.events.map(e=>e.med);
+  try{
+    stopVoice(); rec=new SR(); rec.lang="en-US"; rec.interimResults=true; rec.maxAlternatives=1; rec.continuous=false;
+    rec.onresult=(e)=>{ let txt=""; for(const r of e.results) txt+=r[0].transcript;
+      const h=document.getElementById("vheard"); if(h) h.textContent='"'+txt+'"';
+      if([...e.results].some(r=>r.isFinal)) resolveAllTaken(classifyAllTaken(txt, meds)); };
+    rec.onerror=(e)=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed"){ vfail("Microphone blocked — enable mic access"); } else if(e.error==="no-speech"){ vfail("Didn't catch that — try the buttons"); } else { vfail("Couldn't hear you — try again"); } };
+    rec.onend=()=>{ rec=null; };
+    rec.start();
+  }catch(e){ vfail("Voice unavailable — use the buttons"); }
+}
+function resolveAllTaken(res){
+  const period=VPERIOD; stopVoice();
+  document.getElementById("voice").classList.remove("show");
+  if(res.kind==="all"){ takePeriod(period,"voice"); closeAlarm(); }
+  else if(res.kind==="snooze"){ snoozePeriod(period); }
+  else if(res.kind==="partial"){ openPartial(period,{voice:true, named:(res.named||[]).map(m=>m.id)}); }
+  else { toast("Let's pick from the list"); openPartial(period,{}); }
+}
+
+/* ---------- partial: choose which medicines were NOT taken (touch or voice) ---------- */
+let PSEL=null;
+function openPartial(period, opts){
+  opts=opts||{}; closeAlarm(); stopVoice();
+  const g=groupByPeriod(period); if(!g){ return; }
+  PSEL={ period, not:new Set(), channel: opts.voice?"voice":"touch" };
+  (opts.named||[]).forEach(id=>{ const ev=g.events.find(x=>x.med.id===id); if(ev) PSEL.not.add(ev.key); });
+  renderPartial();
+  if(opts.voice && VOICE_OK) partialListen();
+}
+function renderPartial(){
+  const g=groupByPeriod(PSEL.period); const care=S.role==="caregiver";
+  const rows=g.events.map(e=>{ const no=PSEL.not.has(e.key);
+    return `<div class="psel-row ${no?'no':''}" onclick="togglePartial('${e.key}')">
+        <span style="font-size:20px">${e.med.icon}</span>
+        <div style="flex:1"><div style="font-weight:700;font-size:14px">${e.med.name} ${e.med.strength}</div><div class="sub" style="font-size:11.5px">${e.med.sig}</div></div>
+        <span class="psel-state ${no?'nt':'tk'}">${no?'✗ Did not take':'✓ Took'}</span></div>`; }).join("");
+  const nNot=PSEL.not.size;
+  document.getElementById("partial").innerHTML=`<div class="psel-card">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div class="sheet-h">Which did you take?</div><button class="iconbtn" onclick="closePartial()">✕</button></div>
+      <div class="sub" style="margin-bottom:8px">Tap any medicine you did <b>not</b> take${VOICE_OK?', or say its name':''}. Everything still marked “Took” will be recorded as taken.</div>
+      ${rows}
+      <div id="pheard" class="sub" style="min-height:16px;color:var(--primary);font-weight:600;margin-top:4px"></div>
+      <div class="btnrow" style="margin-top:8px">
+        ${VOICE_OK?`<button class="micbtn ${care?'care':''}" style="flex:0 0 56px" title="Use voice" onclick="partialListen()">🎤</button>`:''}
+        <button class="btn ${care?'care':'primary'}" onclick="applyPartial()">Save${nNot?` · ${nNot} not taken`:''}</button></div></div>`;
+  document.getElementById("partial").classList.add("show");
+}
+function togglePartial(key){ if(PSEL.not.has(key))PSEL.not.delete(key); else PSEL.not.add(key); renderPartial(); }
+function partialListen(){
+  if(!VOICE_OK)return; PSEL.channel="voice";
+  const g=groupByPeriod(PSEL.period); const meds=g.events.map(e=>e.med);
+  const h=document.getElementById("pheard"); if(h) h.textContent='Listening… say a name, or “done”';
+  try{ stopVoice(); rec=new SR(); rec.lang="en-US"; rec.interimResults=true; rec.maxAlternatives=1; rec.continuous=true;
+    rec.onresult=(e)=>{ const last=e.results[e.results.length-1]; const txt=last[0].transcript;
+      const hh=document.getElementById("pheard"); if(hh) hh.textContent='"'+txt+'"';
+      if(!last.isFinal) return;
+      const c=classifyNames(txt, meds);
+      if(c.none){ PSEL.not.clear(); }
+      c.named.forEach(m=>{ const ev=g.events.find(x=>x.med.id===m.id); if(ev) PSEL.not.add(ev.key); });
+      renderPartial();
+      if(c.done){ applyPartial(); }
+    };
+    rec.onerror=()=>{}; rec.onend=()=>{ rec=null; };
+    rec.start();
+  }catch(e){}
+}
+function applyPartial(){
+  if(!PSEL)return; stopVoice();
+  const g=groupByPeriod(PSEL.period); const now=new Date().toISOString();
+  g.events.forEach(e=>{ const st=PSEL.not.has(e.key)?"skipped":"taken"; S.log[e.key]={status:st, loggedAt:now, by:S.role, channel:PSEL.channel||"touch"}; });
+  const nNot=PSEL.not.size; PSEL=null;
+  document.getElementById("partial").classList.remove("show");
+  save(); render();
+  toast(nNot? `Saved — ${nNot} not taken`:`All taken ✓`);
+}
+function closePartial(){ stopVoice(); PSEL=null; document.getElementById("partial").classList.remove("show"); }
+
+function vfail(msg){ const h=document.getElementById("vheard"); if(h)h.textContent=msg; setTimeout(()=>document.getElementById("voice").classList.remove("show"),1500); }
+function stopVoice(hide){ if(rec){ try{rec.abort();}catch(e){} rec=null; } if(hide) document.getElementById("voice").classList.remove("show"); }
+document.getElementById("voice").addEventListener("click",e=>{ if(e.target.id==="voice") stopVoice(true); });
+document.getElementById("partial").addEventListener("click",e=>{ if(e.target.id==="partial") closePartial(); });
+
+/* ---------- settings sheet ---------- */
+function openSettings(){
+  document.getElementById("sheetCard").innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><div class="sheet-h">Settings</div><button class="iconbtn" onclick="closeSheet()">✕</button></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 6px">View as</div>
+      <div class="btnrow"><button class="btn ${S.role==='patient'?'primary':'ghost'}" onclick="setRole('patient')">🙂 Patient</button><button class="btn ${S.role==='caregiver'?'care':'ghost'}" onclick="setRole('caregiver')">👨‍👩‍👧 Family</button></div>
+      <div class="sub" style="margin-top:8px"><b>${S.caregiver.name}</b> (${S.caregiver.relationship}) can see the schedule, confirm doses remotely, and is alerted when a dose is missed.</div>
+      <div class="row" style="justify-content:space-between;margin-top:8px"><span style="font-size:13px;font-weight:600">Alert family after</span>
+        <select onchange="setEscalate(this.value)" style="font-family:JetBrains Mono;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:var(--surface-2)">
+          ${[15,30,45,60].map(m=>`<option value="${m}" ${(S.escalateMins||30)==m?'selected':''}>${m} min of no response</option>`).join("")}</select></div></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 4px">Notifications</div>
+      <button class="btn ghost" onclick="requestNotif();toast('Notification permission requested')">Enable phone reminders</button>
+      <div class="sub" style="margin-top:6px">Prototype uses your browser's notifications + in-app alarms. A production build uses native local notifications for reliable alarms.</div></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 4px">Voice verification</div>
+      <button class="btn ghost" onclick="closeSheet();voiceCheck()">🎤 Try a voice confirmation</button>
+      <div class="sub" style="margin-top:6px">${VOICE_OK?'Confirm a dose hands-free — the alarm reads the reminder aloud, then listens for &ldquo;I took it,&rdquo; &ldquo;snooze,&rdquo; or &ldquo;skip.&rdquo; Works for the patient or a family member.':'⚠ Speech recognition isn\'t available in this browser. Try Chrome, Edge, or Safari; touch verification still works everywhere.'}</div></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 6px">Dosing schedule (Universal Medication Schedule)</div>
+      <div class="sub" style="margin-bottom:8px">The four standard intervals recommended by the Institute of Medicine. Windows: morning ${UMS_WINDOW.morning}, noon ${UMS_WINDOW.noon}, evening ${UMS_WINDOW.evening}, bedtime ${UMS_WINDOW.bedtime}.</div>
+      ${UMS_ORDER.map(p=>`<div class="row" style="justify-content:space-between;margin:4px 0"><span style="font-size:13px;font-weight:600;text-transform:capitalize">${p}</span><input type="time" value="${S.ums[p]}" onchange="setUMS('${p}',this.value)"></div>`).join("")}
+      <button class="btn ghost" style="margin-top:8px;padding:9px;font-size:13px" onclick="resetUMS();closeSheet()">Apply UMS defaults to all medications</button></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 4px">Privacy &amp; legal</div>
+      <button class="btn ghost" onclick="closeSheet();openLegal()">📄 Privacy Notice, disclaimers &amp; terms</button>
+      <div class="sub" style="margin-top:6px">Your data stays under your control. Family sharing and provider sharing happen only when you initiate them, and you can revoke either at any time.</div></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 6px">Demo data (testing)</div>
+      <div class="btnrow"><button class="btn ${S.demoMode==='history'?'primary':'ghost'}" style="padding:9px;font-size:13px" onclick="setDemo('history')">📊 Seeded history</button><button class="btn ${S.demoMode==='empty'?'primary':'ghost'}" style="padding:9px;font-size:13px" onclick="setDemo('empty')">📭 Empty day</button></div>
+      <div class="sub" style="margin-top:8px"><b>Seeded</b> loads ~14 days of adherence so the dashboard is populated. <b>Empty</b> clears all logs so you can build adherence from scratch and watch it update. Your medication list and settings are kept.</div></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 4px">Data</div>
+      <div class="sub">Storage: ${STORE.persistent?'persistent on this device':'in-memory (resets on reload in this preview)'}.</div>
+      <button class="btn ghost" style="margin-top:8px;color:var(--missed)" onclick="if(confirm('Reset prototype and re-onboard?'))resetAll()">Reset prototype</button></div>`;
+  document.getElementById("sheet").classList.add("show");
+}
+function setUMS(p,v){ S.ums[p]=v; save(); }
+function setEscalate(v){ S.escalateMins=parseInt(v,10); save(); }
+function setRole(r){ S.role=r; save(); closeSheet(); render(); }
+function toggleRole(){ S.role = S.role==="patient"?"caregiver":"patient"; save(); render(); }
+function closeSheet(){ document.getElementById("sheet").classList.remove("show"); }
+
+/* ===================================================================== */
+/* CONSENT + LEGAL                                                       */
+/* ===================================================================== */
+function showConsent(){
+  const el=document.getElementById("consent");
+  el.innerHTML=`
+    <div class="ctop">
+      <div class="brand" style="justify-content:center;font-size:22px"><span class="b-cap"></span>Pill Reminderz</div>
+      <div class="legal-h" style="font-size:20px;margin:8px 0 0">Before you begin</div>
+      <div class="sub">Please read and agree to continue.</div>
+    </div>
+    <div class="cbody">
+      <div class="consent-item"><div class="ci-ic">🩺</div><div><div class="ci-t">Not medical advice</div><div class="ci-d">This is an informational reminder and adherence-tracking tool. It does not provide medical advice, diagnosis, or treatment, and is not a substitute for your physician or pharmacist. Never start, stop, or change a medication based on this app alone — always follow your provider's instructions and your prescription label.</div></div></div>
+      <div class="consent-item"><div class="ci-ic">🚨</div><div><div class="ci-t">In an emergency, call 911</div><div class="ci-d">Do not use this app to report or manage an emergency. For a suspected overdose or wrong dose, contact your provider, pharmacist, or Poison Control (1-800-222-1222), or call 911.</div></div></div>
+      <div class="consent-item"><div class="ci-ic">⏱</div><div><div class="ci-t">Reminder times</div><div class="ci-d">Suggested times follow the Universal Medication Schedule (morning, noon, evening, bedtime) recommended by the Institute of Medicine. These are general defaults; your provider's specific instructions (with food, exact spacing, etc.) always take priority.</div></div></div>
+      <div class="consent-item"><div class="ci-ic">✔️</div><div><div class="ci-t">Self-report, not proof</div><div class="ci-d">Marking a dose taken — by tap or voice, by you or a family member — records that someone confirmed it. It is not proof the medicine was actually taken. Reports reflect self-reported adherence.</div></div></div>
+      <div class="consent-item"><div class="ci-ic">🔒</div><div><div class="ci-t">Your health information &amp; privacy</div><div class="ci-d">We protect your data with safeguards aligned to the HIPAA Security Rule (encryption in transit and at rest, access controls, and audit logging). Your information stays under your control and is never sold or used for advertising. Full details are in the <span class="doc-link" onclick="openLegal()">Privacy Notice</span>.</div></div></div>
+      <div class="consent-item"><div class="ci-ic">👨‍👩‍👧</div><div><div class="ci-t">You control sharing</div><div class="ci-d">Linking a family member or sending a report to a provider happens only when you choose to, and you can revoke access at any time.</div></div></div>
+      <div class="tpl-banner">⚠ Prototype notice: the legal text in this app is a <b>template for demonstration</b> and must be reviewed by qualified privacy/health-law counsel before any real-world use.</div>
+    </div>
+    <div class="cfoot">
+      <label class="agree"><span class="check ${S._cagree?'on':''}" id="cAgree" onclick="toggleCAgree()">${S._cagree?'✓':''}</span>
+      <span>I have read and agree to the <span class="doc-link" onclick="openLegal()">Terms of Use, Privacy Notice, and disclaimers</span> above.</span></label>
+      <button class="btn primary" id="cAccept" ${S._cagree?'':'disabled'} onclick="acceptConsent()">Agree &amp; continue</button>
+    </div>`;
+  el.classList.add("show");
+}
+function toggleCAgree(){ S._cagree=!S._cagree; const c=document.getElementById("cAgree"); c.classList.toggle("on",S._cagree); c.textContent=S._cagree?"✓":""; document.getElementById("cAccept").disabled=!S._cagree; }
+function acceptConsent(){ S.consented=true; S.consentedAt=new Date().toISOString(); save(); document.getElementById("consent").classList.remove("show"); render(); }
+
+const LEGAL = {
+  effective: new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'}),
+  privacy:`<p class="legal-p"><b>Effective:</b> ${new Date().toLocaleDateString()} · <b>Template — for demonstration; requires legal review.</b></p>
+    <p class="legal-p">This Privacy Notice describes how Pill Reminderz ("the app") collects, uses, protects, and shares your health information, and your choices and rights.</p>
+    <div class="legal-h">Information we collect</div>
+    <p class="legal-p">Identifiers you or your provider supply (name, date of birth); your medication list, retrieved from your healthcare provider via SMART on FHIR with your authorization; the reminder times and dose logs you create (including who confirmed each dose and whether by tap or voice); family-member contact details you choose to add; and technical data needed to deliver reminders (such as device notification tokens).</p>
+    <div class="legal-h">How we use your information</div>
+    <p class="legal-p">Solely to provide the service: to show your medication list, deliver reminders, record adherence, and generate the reports you request. <b>We do not sell your information and do not use it for advertising.</b></p>
+    <div class="legal-h">How we protect it</div>
+    <p class="legal-p">We apply administrative, physical, and technical safeguards aligned with the HIPAA Security Rule, including encryption in transit (TLS) and at rest, least-privilege access controls, authentication, and audit logging of access and disclosures.</p>
+    <div class="legal-h">How HIPAA applies</div>
+    <p class="legal-p">When you connect to your healthcare provider, that provider is a HIPAA covered entity, and the information it releases to you is provided under your HIPAA Right of Access. Once that information is in this app under your control, the app functions as your personal health record. Where the app is offered by or on behalf of a covered entity, the developer acts as a Business Associate under a Business Associate Agreement and complies with HIPAA. Where the app is used directly by you as a consumer, it is generally governed by the FTC Act and the FTC Health Breach Notification Rule and by applicable state privacy laws rather than HIPAA; in that case we still apply the HIPAA-aligned safeguards described above.</p>
+    <div class="legal-h">When we share information</div>
+    <p class="legal-p">Only as you direct: with family members you link (limited to what you authorize) and with healthcare providers you choose to send a report to. These are patient-directed disclosures that you initiate. We disclose information to authorities only where required by law.</p>
+    <div class="legal-h">Your rights and choices</div>
+    <p class="legal-p">You may access, correct, export, or delete your data; link or unlink a family member; and revoke provider sharing or withdraw consent at any time. Revoking access stops future sharing but cannot retrieve copies a recipient already received.</p>
+    <div class="legal-h">Data retention &amp; deletion</div>
+    <p class="legal-p">Your data is retained while your account is active and deleted on your request, subject to any limited retention required by law. Deleting the app may not by itself delete server-side data; use the in-app delete option.</p>
+    <div class="legal-h">Breach notification</div>
+    <p class="legal-p">If a breach affecting your information occurs, we will notify you, and notify authorities where required, consistent with the HIPAA Breach Notification Rule and/or the FTC Health Breach Notification Rule.</p>
+    <div class="legal-h">Children</div>
+    <p class="legal-p">The app is intended for adults (18+). Proxy or guardian access for minors or dependent adults is handled separately and subject to applicable law.</p>
+    <div class="legal-h">Contact</div>
+    <p class="legal-p">Privacy questions: privacy@pillreminderz.health (placeholder).</p>`,
+  medical:`<p class="legal-p">Pill Reminderz is an informational tool to help you remember and track medications. It <b>does not provide medical advice, diagnosis, or treatment</b> and is not a substitute for the professional judgment of your physician, pharmacist, or other qualified provider.</p>
+    <p class="legal-p">Always follow the instructions on your prescription label and from your care team. Do not start, stop, change, or skip a medication based on this app alone. Suggested reminder times are general defaults (Universal Medication Schedule) and may not reflect your specific instructions.</p>
+    <p class="legal-p">The medication list shown depends on data from your healthcare provider and your own entries, which may be incomplete or out of date. Verify your regimen with your provider or pharmacist. High-risk medications (for example, anticoagulants, insulin, opioids) require particular care — confirm timing and dose with your care team.</p>
+    <p class="legal-p"><b>Adherence entries are self-report</b> and do not prove a medication was taken. <b>This app is not for emergencies</b> — call 911 or Poison Control (1-800-222-1222) when needed.</p>`,
+  terms:`<p class="legal-p"><b>Template — for demonstration; requires legal review.</b></p>
+    <p class="legal-p"><b>Use of the service.</b> You agree to use Pill Reminderz only for your own medication management or for someone who has authorized you as a caregiver, and to provide accurate information.</p>
+    <p class="legal-p"><b>No warranty.</b> The service is provided "as is" without warranties of any kind. We do not warrant that reminders will always be delivered on time; device, operating-system, and network conditions can delay or suppress notifications. Do not rely on the app as your sole safeguard for critical medications.</p>
+    <p class="legal-p"><b>Limitation of liability.</b> To the maximum extent permitted by law, the developer is not liable for indirect, incidental, or consequential damages, or for missed doses, arising from use of the app.</p>
+    <p class="legal-p"><b>Not for emergencies.</b> See the Medical Disclaimer.</p>
+    <p class="legal-p"><b>Changes.</b> We may update these terms and will indicate the effective date. Continued use after changes means you accept them.</p>`
+};
+function openLegal(){
+  document.getElementById("sheetCard").innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><div class="sheet-h">Privacy &amp; legal</div><button class="iconbtn" onclick="closeSheet()">✕</button></div>
+    <div class="tpl-banner">⚠ The text below is a <b>template for demonstration</b>. Have qualified privacy/health-law counsel review and adapt it before any real-world deployment.</div>
+    <details open><summary>🔒 Privacy Notice</summary><div style="margin-top:6px">${LEGAL.privacy}</div></details>
+    <details style="margin-top:12px"><summary>🩺 Medical Disclaimer</summary><div style="margin-top:6px">${LEGAL.medical}</div></details>
+    <details style="margin-top:12px"><summary>📑 Terms of Use</summary><div style="margin-top:6px">${LEGAL.terms}</div></details>
+    <div class="sub" style="margin:14px 0 4px">Consent recorded: ${S.consentedAt?new Date(S.consentedAt).toLocaleString():'—'}</div>
+    <button class="btn ghost" style="margin-bottom:6px" onclick="closeSheet()">Close</button>`;
+  document.getElementById("sheet").classList.add("show");
+}
+
+/* ---------- misc ---------- */
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+let toastT;
+function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),1900); }
+
+document.getElementById("sheet").addEventListener("click",e=>{ if(e.target.id==="sheet")closeSheet(); });
+function tick(){ document.getElementById("clock").textContent=fmtClock(new Date()).replace(/ (AM|PM)/,''); }
+tick(); setInterval(tick,10000);
+
+render();
+if(S.stage==="app"){ scheduleTodayAlarms(); }
+</script>
+<script>
+/* register the offline service worker (https or localhost only; harmless elsewhere) */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+# Pill Reminderz
+
+**A patient-facing SMART on FHIR medication reminder & adherence app.**
+Reminders follow the Universal Medication Schedule (IOM). Doses are confirmed by **touch or voice**, by the **patient or a linked family member**, and adherence can be shared as a report with a physician of the patient's choice.
+
+> **Status:** Working front-end prototype (installable PWA) · Data schema v4
+> **Last updated:** June 2026
+> **Audience:** internal review & hands-on testing
+
+---
+
+## Table of contents
+
+1. [What it does](#what-it-does)
+2. [The four design pillars](#the-four-design-pillars)
+3. [Deliverables in this project](#deliverables-in-this-project)
+4. [Run, deploy & install](#run-deploy--install)
+5. [How it works (architecture)](#how-it-works-architecture)
+6. [Clinical & health-literacy basis](#clinical--health-literacy-basis)
+7. [Privacy, HIPAA & disclaimers](#privacy-hipaa--disclaimers)
+8. [Known limitations (it's a prototype)](#known-limitations-its-a-prototype)
+9. [Path to production](#path-to-production)
+10. [Changelog](#changelog)
+
+---
+
+## What it does
+
+The whole app is one loop: **get the meds → remind → verify → report.**
+
+- **Connect & reconcile** — a simulated SMART on FHIR sign-in pulls an active medication list (RxNorm-coded sample data), then the patient confirms what they're taking and adjusts times.
+- **Remind on a universal schedule** — every medicine is scheduled to one of the four Universal Medication Schedule (UMS) intervals: **morning, noon, evening, bedtime.**
+- **Verify by time period** — instead of confirming pills one by one, the patient (or family) confirms a whole time period at once: *"I took them all."* If everything is in one period, it's a single confirmation; if spread across periods, each period is confirmed separately.
+- **Touch or voice** — every confirmation can be a large-button tap **or** a spoken *"I took them."* The alarm reads the reminder aloud and listens hands-free.
+- **Family awareness** — a linked caregiver can confirm doses remotely and is alerted after a configurable delay (default 30 min) if a dose isn't confirmed.
+- **Adherence & sharing** — a dashboard shows taking rate, on-time rate, a daily heat calendar, and per-medication breakdown. The patient can generate a PDF + FHIR Bundle report and authorize sharing it with a chosen physician.
+
+---
+
+## The four design pillars
+
+| Pillar | What's implemented |
+|---|---|
+| **1. Two-way confirmation** | Large **I took them all / Later / Skip** actions per time period, plus voice. Re-prompts and escalates if there's no response. Records who confirmed, when, and how (touch vs voice). |
+| **2. Caregiver connectivity** | Patient/Family mode switch; caregiver can confirm remotely; missed-dose alert banner; configurable escalation delay (15/30/45/60 min); shared adherence view. |
+| **3. Personalized, adaptive reminders** | Detects when a period is consistently taken late and offers to move the reminder; per-period context tips ("Best taken with breakfast"); urgency-aware tone for overdue doses. |
+| **4. Multi-modal interaction** | Visual (large type, color cues), audio (spoken reminders + spoken alarm), and haptic (device vibration on the alarm). |
+
+---
+
+## Deliverables in this project
+
+| File | Purpose |
+|---|---|
+| `index.html` | **The app.** Self-contained — all UI, styles, and logic in one file. (Also delivered standalone as `pill_reminderz_app.html`.) |
+| `manifest.json` | Web app manifest — name, icons, standalone display. |
+| `sw.js` | Service worker — lets the installed app open offline. |
+| `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`, `apple-touch-icon.png` | App icons (capsule mark). |
+| `README.txt` | Plain-text deploy/install steps that travel inside the bundle. |
+| `pill-reminderz.zip` | The above packaged for one-drag Netlify deploy. |
+| `pill_reminderz_plan.html` | The full implementation plan (architecture, data flow, SMART auth, mockups, code snippets). |
+
+---
+
+## Run, deploy & install
+
+### Quick desktop look
+Open `index.html` in a browser. Everything renders, but on `file://` the browser blocks the **microphone** and **notifications**, so voice and alarm permissions won't behave like the real thing.
+
+### Deploy to a real HTTPS URL (Netlify, free, no account)
+1. Keep all bundle files together in a folder named `pill-reminderz`.
+2. Open **https://app.netlify.com/drop**
+3. Drag the **`pill-reminderz` folder** onto the drop zone (the folder itself — not loose files, not the `.zip`).
+4. Netlify returns a live link like `https://your-name.netlify.app`.
+5. *(Optional)* Claim the site (free sign-up) to rename it and redeploy later.
+
+> **Why HTTPS is required:** microphone/speech, notifications, the service worker, and "Add to Home Screen" only work in a **secure context** — an `https://` URL or `localhost`. A plain `http://` LAN address (e.g. `192.168.x.x`) will not enable them.
+
+### Install on iPhone 17 / iOS
+1. Open the HTTPS link in **Safari** (required for install).
+2. **Share → Add to Home Screen → Add.**
+3. Launch from the new icon — it runs full-screen, respects the safe areas (Dynamic Island / home indicator), and works offline.
+4. Allow **Microphone** and **Notifications** on first run.
+
+The frame is sized to the iPhone 17 logical viewport (**402 × 874 pt**, DPR 3, 6.3″ display) and goes edge-to-edge on the device while showing a phone frame on desktop for review.
+
+### After redeploying a new version
+Fully close the Home-Screen app and reopen it so the service worker loads the update. The cache is versioned and self-clears.
+
+---
+
+## How it works (architecture)
+
+**Front end only, today.** A thin single-file client holds the UI, an in-memory/`localStorage` state object, and a simple `render()` loop. There is no real backend in the prototype.
+
+### Core data model
+- **Medications** carry an RxNorm code, a frequency code (QD/BID/TID/QID/QHS), and UMS-derived times.
+- **Dose events** are generated per medication per scheduled time, per day.
+- **The adherence log** is keyed `date|medId|time → { status, loggedAt, by, channel }` where `status` ∈ taken/skipped/missed, `by` ∈ patient/caregiver, `channel` ∈ touch/voice.
+- **Period grouping** maps each dose's time to its UMS period so verification, alarms, and voice all operate on a whole period.
+
+### Frequency → UMS mapping
+| Frequency | Times |
+|---|---|
+| QD / daily | morning |
+| BID | morning + evening |
+| TID | morning + noon + evening |
+| QID | morning + noon + evening + bedtime |
+| QHS | bedtime |
+
+Default anchors (editable in Settings): **morning 08:00, noon 12:00, evening 18:00, bedtime 22:00** — within the IOM/UMS windows (morning 6–8 AM, noon 11 AM–1 PM, evening 4–6 PM, bedtime 9–11 PM).
+
+### Sharing
+A `taken` event maps to a FHIR `MedicationAdministration` (`status = completed`); skipped/missed map to `not-done` with a `statusReason`. The report is a `Bundle` plus a human-readable summary, released only on patient authorization.
+
+---
+
+## Clinical & health-literacy basis
+
+- **Universal Medication Schedule (UMS):** proposed in the IOM's 2008 report *Standardizing Medication Labels*, the UMS expresses dosing using four standard intervals (morning, noon, evening, bedtime) instead of vague "twice daily" language. It exists because patients were markedly more likely to correctly interpret UMS instructions than standard labels, with the biggest gains among lower-literacy adults and those on five or more medications.
+- **Plain language throughout:** the UI uses simple words ("medicines," "I took them all," "Take all 3 medicines now"), numerals instead of spelled-out numbers, short sentences, large tap targets, and color/voice cues — aimed at the substantial share of U.S. adults with limited health literacy and at older users.
+- **Safety guardrails:** PRN medications are never given a fixed alarm; high-risk classes (e.g. anticoagulants) are flagged for extra care; confirmations are labeled honestly as **self-report**, not directly-observed therapy.
+
+---
+
+## Privacy, HIPAA & disclaimers
+
+The app includes a first-use **consent gate** and a **Privacy & legal** section (Settings) with a Privacy Notice, Medical Disclaimer, and Terms of Use, plus a patient **authorization** step before any report is shared.
+
+Key points reflected in that language:
+- Data stays under the patient's control; nothing is sold or used for advertising.
+- Safeguards are described as **aligned with the HIPAA Security Rule** (encryption in transit/at rest, access controls, audit logging).
+- **HIPAA applicability depends on deployment:** when offered by/with a covered entity, the developer acts as a Business Associate under a BAA; as a direct-to-consumer app it is generally governed by the FTC Act, the FTC Health Breach Notification Rule, and state privacy laws — with HIPAA-aligned safeguards applied regardless.
+- Caregiver sharing and provider sharing are patient-initiated and revocable.
+
+> ⚠️ **The in-app legal text is template language for demonstration and must be reviewed by qualified privacy/health-law counsel before any real-world use.** This README is not legal advice.
+
+---
+
+## Known limitations (it's a prototype)
+
+- **"Connect to your provider" is simulated** — it does not contact a real EHR. The medication list is sample data.
+- **Data is local to the device** (`localStorage`); there is no server, account, or sync.
+- **Reminders fire only while the app is open/active.** Reliable background alarms require a native build.
+- **Voice** uses the browser Web Speech API — works in Safari/Chrome/Edge, not Firefox (touch always works). Browser speech recognition is cloud-based.
+- **Notifications & mic** require an HTTPS deployment and user permission.
+
+---
+
+## Path to production
+
+1. **Real data:** point "Connect" at the SMART Health IT sandbox (then Epic/Oracle sandboxes) to pull a real test patient via OAuth2 + PKCE; read `MedicationRequest` / `MedicationStatement`; normalize on RxNorm.
+2. **Backend:** stand up the adherence ledger, token/refresh store, caregiver linking (`RelatedPerson` + `Consent`), the push scheduler, and report/Bundle export.
+3. **Reliable alarms & native features:** wrap this same front end in **Capacitor** for native local notifications, on-device speech recognition, and haptics; distribute via TestFlight.
+4. **Sharing:** secure expiring links + portal upload + FHIR `DocumentReference`, with optional EHR write-back where supported.
+5. **Compliance:** privacy/health-law review of the deployment model; security review; FTC Health Breach Notification readiness or a BAA, as applicable.
+
+See `pill_reminderz_plan.html` for the detailed architecture, data-flow diagrams, SMART auth sequence, mockups, and code snippets.
+
+---
+
+## Changelog
+
+- **v0.5 — Installable PWA + iPhone 17:** added web manifest, offline service worker, app icons, and Netlify/Home-Screen packaging; sized the device frame to the iPhone 17 viewport with safe-area handling; fixed reconcile-screen scrolling; added a demo-data toggle (seeded history ↔ empty day) and a clean-reset path.
+- **v0.4 — UMS scheduling + period verification + compliance:** moved scheduling onto the Universal Medication Schedule; switched verification to per-time-period batch confirmation; added adaptive timing, caregiver escalation, multi-modal (audio/haptic) cues, and plain health-literate language; added the consent gate, Privacy Notice, disclaimers, and share authorization.
+- **v0.3 — Voice verification:** spoken alarm prompt + hands-free speech confirmation for patient and caregiver, with touch unchanged.
+- **v0.2 — Working prototype:** end-to-end clickable app (connect → reconcile → today → alarm → caregiver → adherence → share) with sample FHIR data.
+- **v0.1 — Implementation plan:** architecture, data flow, SMART auth, mockups, and code snippets (`pill_reminderz_plan.html`).
+
+---
+
+*Pill Reminderz is a working-title prototype. Clear the name for trademark before building out the brand. Not medical advice — in an emergency call 911.*

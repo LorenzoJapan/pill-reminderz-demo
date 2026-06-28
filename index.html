@@ -274,7 +274,7 @@ function load(){
     stage:"connect",            // connect | reconcile | app
     view:"today",
     role:"patient",
-    patient:{ name:"Robert Hale", dob:"1951-03-12" },
+    patient:{ name:"Robert Hale", dob:"1951-03-12", pron:{s:"he",o:"him",p:"his"} },
     caregiver:{ name:"Maria Hale", relationship:"Daughter", canVerify:true },
     escalateMins:30,             // notify caregiver after N minutes of no response
     ums: { ...UMS_DEFAULT },     // Universal Medication Schedule anchors
@@ -497,7 +497,7 @@ function takePeriod(period,channel){ const g=groupByPeriod(period); if(!g)return
   const keys=g.pending.map(e=>e.key); recordLast(keys);
   keys.forEach(k=>{ S.log[k]={status:"taken",loggedAt:now,by:S.role,channel:channel||"touch"}; }); save(); render();
   try{ if(navigator.vibrate) navigator.vibrate(60); }catch(e){}
-  showDone(S.role==="caregiver"?"Confirmed — thank you":"All done — nice work!", "", keys); }
+  showDone(careMode()?`Confirmed for ${ptName()} — thank you`:"All done — nice work!", careMode()?"Recorded as reported by you.":"", keys); }
 function skipPeriod(period,channel){ const g=groupByPeriod(period); if(!g)return; const now=new Date().toISOString();
   const keys=g.pending.map(e=>e.key); recordLast(keys);
   keys.forEach(k=>{ S.log[k]={status:"skipped",loggedAt:now,by:S.role,channel:channel||"touch"}; }); save(); render();
@@ -559,8 +559,8 @@ function screenToday(){
       const missLabel = n>1 ? "I missed some" : "No, not yet";
       const cls = isCare?"care":"accent";
       header = overdue
-        ? `<div class="sub" style="color:var(--missed);font-weight:700;font-size:13px">⚠ Not taken yet — did you take ${n>1?'them':'it'}?</div>`
-        : `<div class="sub" style="font-size:13px">Did you take ${n>1?'all '+n+' medicines':'your medicine'}?</div>`;
+        ? `<div class="sub" style="color:var(--missed);font-weight:700;font-size:13px">⚠ Not taken yet — did ${careMode()?ptName():'you'} take ${n>1?'them':'it'}?</div>`
+        : `<div class="sub" style="font-size:13px">Did ${careMode()?ptName():'you'} take ${n>1?'all '+n+' medicines':(careMode()?possWord()+' medicine':'your medicine')}?</div>`;
       actions = `<button class="btn ${cls}" style="margin-top:10px;font-size:16px;padding:15px" onclick="takePeriod('${g.period}')">✓ ${yesLabel}</button>
         <div class="btnrow" style="margin-top:8px">
           ${VOICE_OK?`<button class="micbtn ${isCare?'care':''}" style="flex:0 0 56px" title="Answer by voice" onclick="startVoice('${g.period}')">🎤</button>`:''}
@@ -740,31 +740,50 @@ function testAlarm(){ const g=periodGroups(new Date()).find(x=>x.pending.length)
 function voiceCheck(){ if(!VOICE_OK){ toast(voiceMsg()); return; } const g=periodGroups(new Date()).find(x=>x.pending.length)||periodGroups(new Date())[0]; if(g) startVoice(g.period); else toast("No medicines scheduled today"); }
 
 let ALARM_PERIOD=null;
+
+/* ---------- person-aware phrasing (patient self vs caregiver about patient) ---------- */
+function ptName(){ return (S.patient.name||"").split(' ')[0]||"them"; }
+function pron(){ return S.patient.pron || {s:"they",o:"them",p:"their"}; }
+const careMode = () => S.role==="caregiver";
+function subjWord(){ return careMode() ? ptName() : "you"; }                 // "Robert" / "you"
+function possWord(){ return careMode() ? pron().p : "your"; }                // "his" / "your"
+function subjPron(){ return careMode() ? pron().s : "you"; }                 // "he" / "you"
+function askLine(period, many){ return many ? `Did ${subjWord()} take all ${possWord()} ${period} medicines?` : `Did ${subjWord()} take ${possWord()} ${period} medicine?`; }
+function hintLine(){ return `Say <b>&ldquo;Yes&rdquo;</b>, <b>&ldquo;No&rdquo;</b>, or which ones ${subjPron()} didn't take`; }
+function hintSpoken(){ return `Say yes, or say no to choose which ones ${subjPron()} did not take.`; }
+function readbackLine(period, names){ return `I heard that ${subjWord()} took all ${possWord()} ${period} medicines, including ${names}. Is that right?`; }
+function alarmHeading(period){ return careMode() ? `Time for ${ptName()}'s<br>${period} medicines` : `Time for your<br>${period} medicines`; }
+
 function showAlarm(period){
   const g=groupByPeriod(period); if(!g||!g.pending.length){ closeAlarm(); return; }
   ALARM_PERIOD=period;
   const n=g.pending.length; const many=n>1;
-  fireNotif(`Time for your ${period} medicines`, `${n} ${many?'pills':'pill'} to take`);
+  const care=careMode();
+  fireNotif(care?`Time for ${ptName()}'s ${period} medicines`:`Time for your ${period} medicines`, `${n} ${many?'pills':'pill'} to take`);
   try{ if(navigator.vibrate) navigator.vibrate([300,150,300,150,300]); }catch(e){}  // haptic
   const list=g.pending.map(e=>`${e.med.name} ${e.med.strength}`).join("<br>");
+  const yesBtn = care ? (many?`Yes — ${subjPron()} took them all`:`Yes — ${subjPron()} took it`) : (many?'Yes — I took them all':'Yes — I took it');
+  const noBtn  = care ? (many?'No — some not taken':'No — not yet') : (many?'No — I missed some':'No — not yet');
   document.getElementById("alarm").innerHTML=`<div class="time">${new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase()} · ${fmtTime(g.time)}</div>
-    <div class="pic">💊</div><h3>Time for your<br>${period} medicines</h3>
-    <p style="font-size:15px;opacity:.92;margin:10px 18px;line-height:1.5">${many?`You have ${n} pills to take:`:'Take this medicine:'}<br><b>${list}</b></p>
-    <p style="font-size:15px;opacity:.95;margin:8px 18px 0;font-weight:700">Did you take ${many?'all of them':'it'}?</p>
+    <div class="pic">💊</div><h3>${alarmHeading(period)}</h3>
+    <p style="font-size:15px;opacity:.92;margin:10px 18px;line-height:1.5">${many?`${care?'These':'You have these'} ${n} pills${care?'':' to take'}:`:'This medicine:'}<br><b>${list}</b></p>
+    <p style="font-size:15px;opacity:.95;margin:8px 18px 0;font-weight:700">${askLine(period, many)}</p>
     ${VOICE_OK?`<p style="font-size:12.5px;opacity:.8;margin:4px 18px 0">Tap a button, or just say “yes” or “no”.</p>`:''}
     <div style="width:100%;margin-top:12px">
       ${VOICE_OK?`<button class="alarm-mic" onclick="startVoice('${period}')">🎤 Answer out loud</button>`:''}
-      <button class="btn" style="background:rgba(255,255,255,.2);color:#fff;margin-top:9px;font-size:18px;padding:17px" onclick="alarmTake()">✓ Yes — I took ${many?'them all':'it'}</button>
+      <button class="btn" style="background:rgba(255,255,255,.2);color:#fff;margin-top:9px;font-size:18px;padding:17px" onclick="alarmTake()">✓ ${yesBtn}</button>
       <div class="btnrow" style="margin-top:9px">
-        <button class="btn" style="background:rgba(255,255,255,.12);color:#fff;font-size:16px;padding:15px" onclick="alarmMissed()">${many?'No — I missed some':'No — not yet'}</button>
+        <button class="btn" style="background:rgba(255,255,255,.12);color:#fff;font-size:16px;padding:15px" onclick="alarmMissed()">${noBtn}</button>
         <button class="btn" style="background:transparent;color:rgba(255,255,255,.85);font-size:16px;padding:15px" onclick="snoozePeriod('${period}')">Later</button></div>
       <button class="btn" style="background:transparent;color:rgba(255,255,255,.85);margin-top:6px;border:1px solid rgba(255,255,255,.4)" onclick="alarmReadAgain()">🔊 Read it again</button></div>`;
   document.getElementById("alarm").classList.add("show");
   // multi-modal: ask aloud, then listen hands-free (best-effort)
-  speak(VOICE_OK ? `Did you take all your ${period} medicines? Say yes, or say no to choose which ones you did not take.` : `It's time for your ${period} medicines. Please tap to confirm.`, ()=>{ if(VOICE_OK) startVoice(period,true); });
+  const askSpoken = askLine(period, many).replace(/<[^>]+>/g,'');
+  speak(VOICE_OK ? `${askSpoken} ${hintSpoken()}` : (care?`It's time for ${ptName()}'s ${period} medicines. Please tap to confirm.`:`It's time for your ${period} medicines. Please tap to confirm.`), ()=>{ if(VOICE_OK) startVoice(period,true); });
 }
 function alarmReadAgain(){ const p=ALARM_PERIOD; const g=groupByPeriod(p); if(!g)return; const names=g.pending.map(e=>e.med.name).join(", ");
-  stopVoice(); speak(`Time for your ${p} medicines: ${names}. Did you take ${g.pending.length>1?'all of them':'it'}? Say yes, or say no.`, ()=>{ if(VOICE_OK) startVoice(p,true); }); }
+  const askSpoken = askLine(p, g.pending.length>1).replace(/<[^>]+>/g,'');
+  stopVoice(); speak(`${careMode()?ptName()+"'s":'Your'} ${p} medicines: ${names}. ${askSpoken} ${VOICE_OK?hintSpoken():''}`, ()=>{ if(VOICE_OK) startVoice(p,true); }); }
 function alarmTake(){ if(ALARM_PERIOD)takePeriod(ALARM_PERIOD); closeAlarm(); }
 function alarmMissed(){ const p=ALARM_PERIOD; const g=groupByPeriod(p); if(g&&g.total>1){ openPartial(p,{}); } else { skipPeriod(p); closeAlarm(); } }
 function closeAlarm(){ stopVoice(); try{speechSynthesis.cancel();}catch(e){} document.getElementById("alarm").classList.remove("show"); }
@@ -808,13 +827,14 @@ function startVoice(period){
   const g=groupByPeriod(period); if(!g){ toast("Nothing to confirm"); return; }
   VPERIOD=period;
   const care=S.role==="caregiver";
+  const many=(g.pending.length?g.pending:g.events).length>1;
   const list=(g.pending.length?g.pending:g.events).map(e=>e.med.name).join(", ");
   document.getElementById("voice").innerHTML=`
     <div class="mic-orb ${care?'care':''}">🎤</div>
-    <div class="vmed">Did you take all your<br>${period} medicines?</div>
+    <div class="vmed">${askLine(period, many)}</div>
     <div class="sub" style="color:#fff;opacity:.85;font-size:12.5px;margin-top:6px">${list}</div>
     <div class="vheard" id="vheard" style="margin-top:10px">Listening…</div>
-    <div class="vhint">Say <b>&ldquo;Yes&rdquo;</b>, <b>&ldquo;No&rdquo;</b>, or the name(s) you didn't take</div>
+    <div class="vhint">${hintLine()}</div>
     <button class="btn ghost" style="width:auto;display:inline-block;margin-top:20px;padding:10px 20px" onclick="stopVoice(true)">Cancel</button>`;
   document.getElementById("voice").classList.add("show");
   const meds=g.events.map(e=>e.med);
@@ -845,15 +865,16 @@ function resolveAllTaken(res){
 function readbackHighRisk(period, highRiskEvents){
   closeAlarm();
   const names=highRiskEvents.map(e=>e.med.name).join(" and ");
+  const care=careMode();
   document.getElementById("readback").innerHTML=`
     <div style="font-size:40px">🔊</div>
     <h3 style="font-family:'Bricolage Grotesque';font-weight:800;font-size:24px;margin:12px 0 6px">Let's double-check</h3>
-    <p style="font-size:16px;line-height:1.5;margin:0 24px">I heard that you took <b>all</b> your ${period} medicines, including <b>${names}</b>. Is that right?</p>
+    <p style="font-size:16px;line-height:1.5;margin:0 24px">I heard that <b>${subjWord()}</b> took <b>all</b> ${possWord()} ${period} medicines, including <b>${names}</b>. Is that right?</p>
     <div style="width:100%;margin-top:20px">
       <button class="btn" style="background:#fff;color:var(--primary-deep);font-size:18px;padding:17px" onclick="readbackYes('${period}')">✓ Yes, that's right</button>
       <button class="btn" style="background:rgba(255,255,255,.16);color:#fff;margin-top:9px;font-size:16px;padding:15px" onclick="readbackNo('${period}')">No — let me choose</button></div>`;
   document.getElementById("readback").classList.add("show");
-  speak(`I heard that you took all your ${period} medicines, including ${names}. Is that right? Say yes, or say no.`, ()=>{ if(VOICE_OK) readbackListen(period); });
+  speak(`${readbackLine(period, names)} Say yes, or say no.`, ()=>{ if(VOICE_OK) readbackListen(period); });
 }
 function readbackListen(period){
   try{ stopVoice(); rec=new SR(); rec.lang="en-US"; rec.interimResults=true; rec.maxAlternatives=1; rec.continuous=false;
@@ -891,8 +912,8 @@ function renderPartial(){
         </div></div>`; }).join("");
   const nNot=PSEL.not.size;
   document.getElementById("partial").innerHTML=`<div class="psel-card">
-      <div style="display:flex;justify-content:space-between;align-items:center"><div class="sheet-h">Which ones did you take?</div><button class="iconbtn" onclick="closePartial()">✕</button></div>
-      <div class="sub" style="margin-bottom:8px">For each medicine, tap <b>Took</b> or <b>Didn't</b>${VOICE_OK?', or say the names you didn\'t take':''}.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><div class="sheet-h">Which ones did ${careMode()?ptName():'you'} take?</div><button class="iconbtn" onclick="closePartial()">✕</button></div>
+      <div class="sub" style="margin-bottom:8px">For each medicine, tap <b>Took</b> or <b>Didn't</b>${VOICE_OK?(', or say the names '+(careMode()?subjPron():'you')+" didn't take"):''}.</div>
       ${rows}
       <div id="pheard" class="sub" style="min-height:18px;color:var(--primary);font-weight:600;margin-top:4px"></div>
       <div class="btnrow" style="margin-top:8px">
@@ -928,7 +949,7 @@ function applyPartial(){
   document.getElementById("partial").classList.remove("show");
   save(); render();
   try{ if(navigator.vibrate) navigator.vibrate(60); }catch(e){}
-  showDone(nNot? "Saved — thank you" : "All done — nice work!", nNot? `We'll remind you about the ${nNot} you haven't taken.` : "", keys);
+  showDone(nNot? (careMode()?`Saved for ${ptName()} — thank you`:"Saved — thank you") : (careMode()?`Confirmed for ${ptName()} — thank you`:"All done — nice work!"), nNot? `We'll remind ${careMode()?ptName():'you'} about the ${nNot} not taken.` : "", keys);
 }
 function closePartial(){ stopVoice(); PSEL=null; document.getElementById("partial").classList.remove("show"); }
 
@@ -942,7 +963,12 @@ function openSettings(){
   document.getElementById("sheetCard").innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><div class="sheet-h">Settings</div><button class="iconbtn" onclick="closeSheet()">✕</button></div>
     <div class="card"><div class="eyebrow" style="margin:0 0 6px">View as</div>
       <div class="btnrow"><button class="btn ${S.role==='patient'?'primary':'ghost'}" onclick="setRole('patient')">🙂 Patient</button><button class="btn ${S.role==='caregiver'?'care':'ghost'}" onclick="setRole('caregiver')">👨‍👩‍👧 Family</button></div>
-      <div class="sub" style="margin-top:8px"><b>${S.caregiver.name}</b> (${S.caregiver.relationship}) can see the schedule, confirm doses remotely, and is alerted when a dose is missed.</div>
+      <div class="sub" style="margin-top:8px"><b>${S.caregiver.name}</b> (${S.caregiver.relationship}) can see the schedule, confirm doses remotely, and is alerted when a dose is missed. In Family mode the app asks about <b>${ptName()}</b> by name.</div>
+      <div class="row" style="justify-content:space-between;margin-top:8px"><span style="font-size:13px;font-weight:600">${ptName()}'s pronouns (for voice)</span>
+        <select onchange="setPron(this.value)" style="font-family:JetBrains Mono;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:var(--surface-2)">
+          <option value="he" ${pron().s==='he'?'selected':''}>he / him</option>
+          <option value="she" ${pron().s==='she'?'selected':''}>she / her</option>
+          <option value="they" ${pron().s==='they'?'selected':''}>they / them</option></select></div>
       <div class="row" style="justify-content:space-between;margin-top:8px"><span style="font-size:13px;font-weight:600">Alert family after</span>
         <select onchange="setEscalate(this.value)" style="font-family:JetBrains Mono;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:var(--surface-2)">
           ${[15,30,45,60].map(m=>`<option value="${m}" ${(S.escalateMins||30)==m?'selected':''}>${m} min of no response</option>`).join("")}</select></div></div>
@@ -977,6 +1003,7 @@ function openSettings(){
 function setUMS(p,v){ S.ums[p]=v; save(); }
 function toggleBigText(){ S.bigText=!S.bigText; save(); document.body.classList.toggle("big",!!S.bigText); openSettings(); }
 function setEscalate(v){ S.escalateMins=parseInt(v,10); save(); }
+function setPron(v){ const m={he:{s:"he",o:"him",p:"his"},she:{s:"she",o:"her",p:"her"},they:{s:"they",o:"them",p:"their"}}; S.patient.pron=m[v]||m.they; save(); openSettings(); }
 function setRole(r){ S.role=r; save(); closeSheet(); render(); }
 function toggleRole(){ S.role = S.role==="patient"?"caregiver":"patient"; save(); render(); }
 function closeSheet(){ document.getElementById("sheet").classList.remove("show"); }

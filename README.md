@@ -3,7 +3,7 @@
 **A patient-facing SMART on FHIR medication reminder & adherence app.**
 Reminders follow the Universal Medication Schedule (IOM). Doses are confirmed by **touch or voice**, by the **patient or a linked family member**, and adherence can be shared as a report with a physician of the patient's choice.
 
-> **Status:** Working front-end prototype (installable PWA) · v0.7 · Data schema v4
+> **Status:** Working front-end prototype (installable PWA) · v0.8 · Data schema v4
 > **Last updated:** June 2026
 > **Audience:** internal review & hands-on testing
 
@@ -161,6 +161,7 @@ See `pill_reminderz_plan.html` for the detailed architecture, data-flow diagrams
 
 ## Changelog
 
+- **v0.8 — Caregiver-aware dialogue:** in Family mode, every spoken and on-screen prompt now addresses the caregiver and refers to the patient by name and pronoun — e.g. *"Did Robert take all his morning medicines?"*, the high-risk read-back (*"I heard that Robert took all his evening medicines, including Apixaban — is that right?"*), the picker title, and the confirmation (*"Confirmed for Robert — thank you; recorded as reported by you."*). Added a patient pronoun setting (he/she/they). Patient self-report mode is unchanged ("you/your").
 - **v0.7 — Elderly-focused UX:** larger text & tap targets with an in-app "Larger text" toggle; warm confirmation with **Undo** after logging; explicit **Took / Didn't** buttons per medicine in the picker (no ambiguous toggle); **"Read it again"** on the alarm; spoken **read-back confirmation for high-risk meds** before a voice "yes" is recorded; clearer "tap a button or say yes/no" guidance; blame-free wording (no "skipped/missed/failed" in patient view); higher-contrast secondary text; and developer buttons (Test reminder / voice) moved out of the patient screen into Settings.
 - **v0.6 — Confirmation question + voice hardening:** verification now asks *"Did you take all your medicines?"* with a tap-or-voice picker for choosing which were missed; voice flow now detects the iOS installed-PWA restriction and degrades gracefully (hides mic, points users to Safari, keeps touch); bumped the service-worker cache so deploys refresh cleanly.
 - **v0.5 — Installable PWA + iPhone 17:** added web manifest, offline service worker, app icons, and Netlify/Home-Screen packaging; sized the device frame to the iPhone 17 viewport with safe-area handling; fixed reconcile-screen scrolling; added a demo-data toggle (seeded history ↔ empty day) and a clean-reset path.

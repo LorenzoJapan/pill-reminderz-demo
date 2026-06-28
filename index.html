@@ -448,7 +448,7 @@ function screenReconcile(){
   return `<div class="topbar"><div><div class="eyebrow" style="margin:0">Step 2 of 2</div><div class="h2">Confirm your meds</div></div></div>
     <div class="body">
       <p class="sub" style="margin:0 0 8px">We found ${S.meds.length} medications. Uncheck any you've stopped, and adjust times if needed.</p>
-      <div class="card" style="background:#EAF4F1;border-color:#C9E2DA"><div class="sub" style="color:var(--primary-deep)">⏱ Reminder times follow the <b>Universal Medication Schedule</b> — the four standard intervals (morning, noon, evening, bedtime) recommended by the Institute of Medicine to make regimens easier to follow. Your provider's specific instructions always take priority.</div></div>
+      <div class="card" style="background:#EAF4F1;border-color:#C9E2DA"><div class="sub" style="color:var(--primary-deep)">⏱ Times use the <b>Universal Medication Schedule</b> (morning, noon, evening, bedtime). Always follow your provider's specific instructions.</div></div>
       ${rows}
       <button class="btn primary" style="margin:8px 0 24px" ${ready?'':'disabled'} onclick="finishReconcile()">Confirm &amp; set reminders</button>
     </div>`;

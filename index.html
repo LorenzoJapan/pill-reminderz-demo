@@ -279,6 +279,8 @@ function load(){
     patient:{ name:"Robert Hale", dob:"1951-03-12", pron:{s:"he",o:"him",p:"his"} },
     caregiver:{ name:"Maria Hale", relationship:"Daughter", canVerify:true },
     escalateMins:30,             // notify caregiver after N minutes of no response
+    remindEvery:15,              // re-remind the patient after N minutes of no response
+    remindMax:1,                 // how many automatic follow-up reminders (1 = at least once)
     ums: { ...UMS_DEFAULT },     // Universal Medication Schedule anchors
     meds: JSON.parse(JSON.stringify(SEED_MEDS)),
     log: {},                    // key -> {status, loggedAt, by, channel}
@@ -496,15 +498,17 @@ function recordLast(keys){ LAST={ prev:{} }; keys.forEach(k=>{ LAST.prev[k]= k i
 function undoLast(){ if(!LAST)return; Object.keys(LAST.prev).forEach(k=>{ if(LAST.prev[k]===null) delete S.log[k]; else S.log[k]=LAST.prev[k]; }); LAST=null; hideDone(); save(); render(); toast("Undone"); }
 
 function takePeriod(period,channel){ const g=groupByPeriod(period); if(!g)return; const now=new Date().toISOString();
+  clearReminder(period);
   const keys=g.pending.map(e=>e.key); recordLast(keys);
   keys.forEach(k=>{ S.log[k]={status:"taken",loggedAt:now,by:S.role,channel:channel||"touch"}; }); save(); render();
   try{ if(navigator.vibrate) navigator.vibrate(60); }catch(e){}
   showDone(careMode()?`Confirmed for ${ptName()} — thank you`:"All done — nice work!", careMode()?"Recorded as reported by you.":"", keys); }
 function skipPeriod(period,channel){ const g=groupByPeriod(period); if(!g)return; const now=new Date().toISOString();
+  clearReminder(period);
   const keys=g.pending.map(e=>e.key); recordLast(keys);
   keys.forEach(k=>{ S.log[k]={status:"skipped",loggedAt:now,by:S.role,channel:channel||"touch"}; }); save(); render();
   showDone("Okay — noted", "We'll remind you again later.", keys); }
-function snoozePeriod(period){ closeAlarm(); toast("Okay — I'll remind you in a little while"); setTimeout(()=>{ const g=groupByPeriod(period); if(g&&g.pending.length) showAlarm(period); },15*60*1000); }
+function snoozePeriod(period){ closeAlarm(); clearReminder(period); toast("Okay — I'll remind you in a little while"); setTimeout(()=>{ const g=groupByPeriod(period); if(g&&g.pending.length) showAlarm(period); },15*60*1000); }
 
 /* warm confirmation + undo */
 let DONE_T=null;
@@ -769,6 +773,27 @@ function scheduleTodayAlarms(){
     if(ms>0 && ms<12*3600*1000){ setTimeout(()=>{ const cur=groupByPeriod(g.period); if(cur&&cur.pending.length) showAlarm(g.period); },ms); } });
 }
 function testAlarm(){ const g=periodGroups(new Date()).find(x=>x.pending.length)||periodGroups(new Date())[0]; if(g) showAlarm(g.period); else toast("No medicines scheduled today"); }
+
+/* ---------- no-response follow-up: re-remind the patient, then escalate ---------- */
+let REMIND_T={};
+function armReminder(period){
+  clearTimeout(REMIND_T[period]);
+  const everyMs=Math.max(1,(S.remindEvery||15))*60000;
+  REMIND_T[period]=setTimeout(()=>{
+    const g=groupByPeriod(period); if(!g||!g.pending.length){ clearReminder(period); return; }   // already handled
+    S._remindCount=S._remindCount||{}; const c=S._remindCount[period]||0; const max=(S.remindMax!=null?S.remindMax:1);
+    if(c<max || max>=99){
+      S._remindCount[period]=c+1; save();
+      fireNotif(careMode()?`Reminder — ${ptName()}'s ${period} medicines`:`Reminder — your ${period} medicines`, careMode()?`${ptName()} hasn't taken ${pron().p} ${period} medicines yet`:`You haven't logged your ${period} medicines yet`);
+      showAlarm(period);   // re-show the reminder (re-arms automatically)
+    } else {
+      escalateNoResponse(period);   // patient still hasn't responded after the allowed nudges
+    }
+  }, everyMs);
+}
+function clearReminder(period){ if(REMIND_T[period]){ clearTimeout(REMIND_T[period]); delete REMIND_T[period]; } if(S._remindCount){ delete S._remindCount[period]; } }
+function escalateNoResponse(period){ fireNotif(`We let ${S.caregiver.name.split(' ')[0]} know`, `${ptName()} hasn't responded to the ${period} reminder after ${S.escalateMins||30} min`); }
+
 function voiceCheck(){ if(!VOICE_OK){ toast(voiceMsg()); return; } const g=periodGroups(new Date()).find(x=>x.pending.length)||periodGroups(new Date())[0]; if(g) startVoice(g.period); else toast("No medicines scheduled today"); }
 
 let ALARM_PERIOD=null;
@@ -798,7 +823,7 @@ function showAlarm(period){
       <div style="text-align:left"><div style="font-weight:700;font-size:16px">${e.med.name} ${e.med.strength}</div>${(e.med.warn&&e.med.warn.length)?`<div style="font-size:13px;opacity:.92">${e.med.warn.map(w=>warnIcon(w)+' '+w).join(' · ')}</div>`:''}</div></div>`).join("");
   const yesBtn = care ? (many?`Yes — ${subjPron()} took them all`:`Yes — ${subjPron()} took it`) : (many?'Yes — I took them all':'Yes — I took it');
   const noBtn  = care ? (many?'No — some not taken':'No — not yet') : (many?'No — I missed some':'No — not yet');
-  document.getElementById("alarm").innerHTML=`<div class="time">${new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase()} · ${fmtTime(g.time)}</div>
+  document.getElementById("alarm").innerHTML=`${(S._remindCount&&S._remindCount[period])?'<div style="background:rgba(255,255,255,.2);color:#fff;font-weight:700;font-size:12px;padding:4px 12px;border-radius:20px;margin:0 auto 6px;display:inline-block">🔁 Follow-up reminder</div>':''}<div class="time">${new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase()} · ${fmtTime(g.time)}</div>
     <div class="pic">💊</div><h3>${alarmHeading(period)}</h3>
     <div style="margin:8px 18px"><p style="font-size:14px;opacity:.9;margin:0 0 2px">${many?`${care?'These':'You have these'} ${n} pills${care?'':' to take'}:`:'This medicine:'}</p>${pillRows}</div>
     <p style="font-size:15px;opacity:.95;margin:8px 18px 0;font-weight:700">${askLine(period, many)}</p>
@@ -811,6 +836,7 @@ function showAlarm(period){
         <button class="btn" style="background:transparent;color:rgba(255,255,255,.85);font-size:16px;padding:15px" onclick="snoozePeriod('${period}')">Later</button></div>
       <button class="btn" style="background:transparent;color:rgba(255,255,255,.85);margin-top:6px;border:1px solid rgba(255,255,255,.4)" onclick="alarmReadAgain()">🔊 Read it again</button></div>`;
   document.getElementById("alarm").classList.add("show");
+  armReminder(period);   // re-remind if no response
   // multi-modal: ask aloud, then listen hands-free (best-effort)
   const askSpoken = askLine(period, many).replace(/<[^>]+>/g,'');
   speak(VOICE_OK ? `${askSpoken} ${hintSpoken()}` : (care?`It's time for ${ptName()}'s ${period} medicines. Please tap to confirm.`:`It's time for your ${period} medicines. Please tap to confirm.`), ()=>{ if(VOICE_OK) startVoice(period,true); });
@@ -976,6 +1002,7 @@ function partialListen(){
 }
 function applyPartial(){
   if(!PSEL)return; stopVoice();
+  clearReminder(PSEL.period);
   const g=groupByPeriod(PSEL.period); const now=new Date().toISOString();
   const keys=g.events.map(e=>e.key); recordLast(keys);
   g.events.forEach(e=>{ const st=PSEL.not.has(e.key)?"skipped":"taken"; S.log[e.key]={status:st, loggedAt:now, by:S.role, channel:PSEL.channel||"touch"}; });
@@ -1009,6 +1036,16 @@ function openSettings(){
     <div class="card"><div class="eyebrow" style="margin:0 0 4px">Notifications</div>
       <button class="btn ghost" onclick="requestNotif();toast('Notification permission requested')">Enable phone reminders</button>
       <div class="sub" style="margin-top:6px">Prototype uses your browser's notifications + in-app alarms. A production build uses native local notifications for reliable alarms.</div></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 6px">Reminders &amp; follow-up</div>
+      <div class="row" style="justify-content:space-between"><span style="font-size:15px;font-weight:600">Remind again after</span>
+        <select onchange="setRemindEvery(this.value)" style="font-family:JetBrains Mono;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:var(--surface-2)">
+          ${[10,15,20,30].map(m=>`<option value="${m}" ${(S.remindEvery||15)==m?'selected':''}>${m} min of no response</option>`).join("")}</select></div>
+      <div class="row" style="justify-content:space-between;margin-top:8px"><span style="font-size:15px;font-weight:600">Follow-up reminders</span>
+        <select onchange="setRemindMax(this.value)" style="font-family:JetBrains Mono;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:var(--surface-2)">
+          <option value="1" ${(S.remindMax!=null?S.remindMax:1)==1?'selected':''}>Once</option>
+          <option value="2" ${(S.remindMax!=null?S.remindMax:1)==2?'selected':''}>Twice</option>
+          <option value="99" ${(S.remindMax!=null?S.remindMax:1)>=99?'selected':''}>Until answered</option></select></div>
+      <div class="sub" style="margin-top:8px">If a dose isn't confirmed, the app re-reminds ${ptName()===''?'the patient':(S.role==='caregiver'?ptName():'you')} to take and log it. After that, family is alerted at ${S.escalateMins||30} min. <i>Works while the app is open; a native build delivers these even when the app is closed.</i></div></div>
     <div class="card"><div class="eyebrow" style="margin:0 0 6px">Display</div>
       <div class="row" style="justify-content:space-between"><span style="font-size:15px;font-weight:600">Larger text &amp; buttons</span>
         <button class="btn ${S.bigText?'primary':'ghost'}" style="width:auto;padding:8px 16px;font-size:14px" onclick="toggleBigText()">${S.bigText?'On':'Off'}</button></div>
@@ -1037,6 +1074,8 @@ function openSettings(){
 function setUMS(p,v){ S.ums[p]=v; save(); }
 function toggleBigText(){ S.bigText=!S.bigText; save(); document.body.classList.toggle("big",!!S.bigText); openSettings(); }
 function setEscalate(v){ S.escalateMins=parseInt(v,10); save(); }
+function setRemindEvery(v){ S.remindEvery=parseInt(v,10); save(); }
+function setRemindMax(v){ S.remindMax=parseInt(v,10); save(); }
 function setPron(v){ const m={he:{s:"he",o:"him",p:"his"},she:{s:"she",o:"her",p:"her"},they:{s:"they",o:"them",p:"their"}}; S.patient.pron=m[v]||m.they; save(); openSettings(); }
 function setRole(r){ S.role=r; save(); closeSheet(); render(); }
 function toggleRole(){ S.role = S.role==="patient"?"caregiver":"patient"; save(); render(); }

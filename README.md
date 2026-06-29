@@ -3,7 +3,7 @@
 **A patient-facing SMART on FHIR medication reminder & adherence app.**
 Reminders follow the Universal Medication Schedule (IOM). Doses are confirmed by **touch or voice**, by the **patient or a linked family member**, and adherence can be shared as a report with a physician of the patient's choice.
 
-> **Status:** Working front-end prototype (installable PWA) · v0.9 · Data schema v4
+> **Status:** Working front-end prototype (installable PWA) · v0.10 · Data schema v4
 > **Last updated:** June 2026
 > **Audience:** internal review & hands-on testing
 
@@ -160,6 +160,8 @@ See `pill_reminderz_plan.html` for the detailed architecture, data-flow diagrams
 ---
 
 ## Changelog
+
+- **v0.10 — No-response follow-up:** if a dose isn't confirmed, the app now automatically **re-reminds the patient** (configurable: after 10/15/20/30 min, Once / Twice / Until answered) with a "🔁 Follow-up reminder" before family is alerted at the escalation time. Settings → Reminders & follow-up. *Works while the app is open; reliable closed-app delivery needs the native build.*
 
 - **v0.9 — Safety & adherence UX:** **visual pill identification** (a representative shape + colour graphic for each medicine) on the Today cards, the alarm, the picker, and the med list; **contextual guardrails** ("Take with food," "Swallow whole — do not crush," "Do not stop without asking your doctor") shown directly on the alarm and cards; **zero-scroll Today** (the dose to take now sits at the top, progress ring below) with a 16px text floor and ≥48px tap targets; and **streak tracking** — a "🔥 N-day streak" banner celebrating consecutive days of perfect adherence. *Note: pill graphics are representative (shape/colour), not photographs — real RxImage photos or a caregiver-uploaded photo are the production upgrade.*
 - **v0.8 — Caregiver-aware dialogue:** in Family mode, every spoken and on-screen prompt addresses the caregiver and refers to the patient by name and pronoun (e.g. *"Did Robert take all his morning medicines?"*), including the high-risk read-back, picker title, and confirmation. Added a patient pronoun setting (he/she/they). Patient self-report mode unchanged.

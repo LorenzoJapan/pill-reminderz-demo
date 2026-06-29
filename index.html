@@ -56,7 +56,7 @@ body{
 .h2{font-family:"Bricolage Grotesque";font-weight:700;font-size:26px;letter-spacing:-.02em;margin:0}
 .role-pill{font-family:"JetBrains Mono";font-size:10.5px;font-weight:600;padding:5px 9px;border-radius:20px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;gap:5px}
 .role-pill.care{background:#EEEBFB;border-color:#D9D3F4;color:var(--caregiver)}
-.iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
+.iconbtn{width:48px;height:48px;border-radius:13px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
 
 /* view fills the screen between status bar and nav so inner .body can scroll */
 #view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
@@ -76,7 +76,7 @@ body{
 .row{display:flex;align-items:center;gap:11px}
 .pilldot{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;flex:0 0 40px}
 .name{font-weight:700;font-size:16px;line-height:1.2}
-.sub{color:var(--muted);font-size:14px;margin-top:1px}
+.sub{color:var(--muted);font-size:15px;margin-top:1px}
 
 /* larger-text accessibility mode */
 body.big #screen, body.big #alarm, body.big #voice, body.big #partial, body.big #consent{ zoom:1.15; }
@@ -96,9 +96,10 @@ body.big #screen, body.big #alarm, body.big #voice, body.big #partial, body.big 
 .b-due{background:#FCEAE0;color:var(--accent)} .b-taken{background:#E3F3ED;color:var(--taken)}
 .b-soon{background:#FBF1DC;color:var(--amber)} .b-care{background:#EEEBFB;color:var(--caregiver)}
 .b-miss{background:#FBE6E4;color:var(--missed)} .b-prn{background:#EEF1F0;color:var(--muted)}
-.btn{display:block;width:100%;text-align:center;border:none;border-radius:13px;padding:14px;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit;transition:transform .06s}
+.btn{display:block;width:100%;text-align:center;border:none;border-radius:13px;padding:14px;font-weight:700;font-size:16px;min-height:48px;cursor:pointer;font-family:inherit;transition:transform .06s}
 .btn:active{transform:scale(.98)}
 .btn.primary{background:var(--primary);color:#fff} .btn.accent{background:var(--accent);color:#fff}
+.btn.confirm{background:var(--surface);border:2px solid var(--taken);color:var(--taken)}
 .btn.ghost{background:var(--surface);border:1px solid var(--line);color:var(--ink)}
 .btn.care{background:var(--caregiver);color:#fff}
 .btn[disabled]{opacity:.4;cursor:not-allowed}
@@ -151,7 +152,7 @@ details>summary::-webkit-details-marker{display:none}
 .toast.show{opacity:1}
 
 /* mic button on dose cards */
-.micbtn{flex:0 0 50px;border:1px solid var(--line);background:var(--surface);border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:19px;cursor:pointer}
+.micbtn{flex:0 0 56px;min-height:48px;border:1px solid var(--line);background:var(--surface);border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:19px;cursor:pointer}
 .micbtn.care{border-color:#D9D3F4;background:#F6F4FE}
 
 /* voice listening overlay */
@@ -178,9 +179,10 @@ details>summary::-webkit-details-marker{display:none}
 .psel-row.no{border-color:var(--missed);background:#FCEFEE}
 .psel-state{margin-left:auto;font-weight:700;font-size:12px;font-family:"JetBrains Mono";white-space:nowrap}
 .psel-state.tk{color:var(--taken)} .psel-state.nt{color:var(--missed)}
-.psel-btn{border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 6px;font-weight:700;font-size:12.5px;font-family:inherit;cursor:pointer;color:var(--muted);min-height:38px}
+.psel-btn{border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 6px;font-weight:700;font-size:13px;font-family:inherit;cursor:pointer;color:var(--muted);min-height:48px}
 .psel-btn.on-took{background:var(--taken);border-color:var(--taken);color:#fff}
 .psel-btn.on-not{background:var(--missed);border-color:var(--missed);color:#fff}
+.warn-chip{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:#7A4A00;background:#FFF1D9;border:1px solid #F0D49A;border-radius:8px;padding:3px 8px}
 
 /* consent gate */
 #consent{position:absolute;inset:0;z-index:95;background:var(--bg);display:none;flex-direction:column}
@@ -242,12 +244,12 @@ const STORE = (function(){
 /* Times follow the Universal Medication Schedule (UMS) from the IOM 2008 report
    "Standardizing Medication Labels": four standard intervals — morning, noon, evening, bedtime. */
 const SEED_MEDS = [
-  { id:"m1", rxnorm:"314076", name:"Lisinopril",   strength:"10 mg", icon:"💊", sig:"Take 1 pill in the morning", freq:"QD",  times:["08:00"], confirmed:true,  prn:false, highRisk:false },
-  { id:"m2", rxnorm:"866924", name:"Metoprolol",   strength:"25 mg", icon:"💊", sig:"Take 1 pill in the morning and 1 pill in the evening", freq:"BID", times:["08:00","18:00"], confirmed:true, prn:false, highRisk:false },
-  { id:"m3", rxnorm:"617312", name:"Atorvastatin", strength:"40 mg", icon:"💊", sig:"Take 1 pill at bedtime", freq:"QHS", times:["22:00"], confirmed:true, prn:false, highRisk:false },
-  { id:"m4", rxnorm:"860975", name:"Metformin",    strength:"500 mg",icon:"💊", sig:"Take 1 pill in the morning and 1 pill in the evening, with food", freq:"BID", times:["08:00","18:00"], confirmed:true, prn:false, highRisk:false },
-  { id:"m5", rxnorm:"1364445",name:"Apixaban",     strength:"5 mg",  icon:"🩸", sig:"Take 1 pill in the morning and 1 pill in the evening", freq:"BID", times:["08:00","18:00"], confirmed:true, prn:false, highRisk:true },
-  { id:"m6", rxnorm:"310965", name:"Ibuprofen",    strength:"200 mg",icon:"🩹", sig:"Take as needed for pain", freq:"PRN", times:[], confirmed:true, prn:true, highRisk:false },
+  { id:"m1", rxnorm:"314076", name:"Lisinopril",   strength:"10 mg", icon:"💊", pill:{shape:"round",c1:"#F0A9BC",scored:true}, warn:[], sig:"Take 1 pill in the morning", freq:"QD",  times:["08:00"], confirmed:true,  prn:false, highRisk:false },
+  { id:"m2", rxnorm:"866924", name:"Metoprolol",   strength:"25 mg", icon:"💊", pill:{shape:"round",c1:"#EBC7D6",scored:true}, warn:["Swallow whole — do not crush"], sig:"Take 1 pill in the morning and 1 pill in the evening", freq:"BID", times:["08:00","18:00"], confirmed:true, prn:false, highRisk:false },
+  { id:"m3", rxnorm:"617312", name:"Atorvastatin", strength:"40 mg", icon:"💊", pill:{shape:"oval",c1:"#F3F1EA"}, warn:[], sig:"Take 1 pill at bedtime", freq:"QHS", times:["22:00"], confirmed:true, prn:false, highRisk:false },
+  { id:"m4", rxnorm:"860975", name:"Metformin",    strength:"500 mg",icon:"💊", pill:{shape:"round",c1:"#FCFCF8"}, warn:["Take with food"], sig:"Take 1 pill in the morning and 1 pill in the evening, with food", freq:"BID", times:["08:00","18:00"], confirmed:true, prn:false, highRisk:false },
+  { id:"m5", rxnorm:"1364445",name:"Apixaban",     strength:"5 mg",  icon:"🩸", pill:{shape:"oval",c1:"#F2A399"}, warn:["Do not stop without asking your doctor"], sig:"Take 1 pill in the morning and 1 pill in the evening", freq:"BID", times:["08:00","18:00"], confirmed:true, prn:false, highRisk:true },
+  { id:"m6", rxnorm:"310965", name:"Ibuprofen",    strength:"200 mg",icon:"🩹", pill:{shape:"oval",c1:"#C2762F"}, warn:["Take with food"], sig:"Take as needed for pain", freq:"PRN", times:[], confirmed:true, prn:true, highRisk:false },
 ];
 
 /* ---------- Universal Medication Schedule (IOM 2008) ---------- */
@@ -437,7 +439,7 @@ function screenReconcile(){
     return `<div class="card">
       <div class="row">
         <div class="check ${m.confirmed?'on':''}" onclick="toggleMed('${m.id}')">${m.confirmed?'✓':''}</div>
-        <div class="pilldot" style="background:${m.highRisk?'#FBE6E4':'#E9F3F0'}">${m.icon}</div>
+        <div class="pilldot" style="background:${m.highRisk?'#FBE6E4':'#E9F3F0'}">${pillSVG(m,30)}</div>
         <div style="flex:1"><div class="name">${m.name} ${m.strength}</div><div class="sub">${m.sig}</div>
           ${m.highRisk?'<span class="badge b-miss" style="margin-top:5px;display:inline-block">⚠ high-risk · verify with care team</span>':''}</div>
       </div>
@@ -526,6 +528,28 @@ function applySuggestion(period,newTime){ S.ums[period]=newTime; S.meds.forEach(
 function dismissSuggestion(period){ S._dismiss=S._dismiss||{}; S._dismiss[period]=true; save(); render(); }
 
 /* ---------- TODAY ---------- */
+/* visual pill identification — representative shape+colour graphic (offline, self-contained) */
+function pillSVG(med, size){
+  size=size||34; const p=(med&&med.pill)||{shape:"round",c1:"#DCE3E1"};
+  const s=size, c=s/2, uid=((med&&med.id)||'p')+'_'+s, edge="rgba(0,0,0,.22)";
+  if(p.shape==="capsule"){ const w=s*0.96,h=s*0.58,x=(s-w)/2,y=(s-h)/2,rad=h/2;
+    return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" style="display:block" aria-hidden="true"><defs><clipPath id="cl${uid}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rad}"/></clipPath></defs><g clip-path="url(#cl${uid})"><rect x="${x}" y="${y}" width="${w/2}" height="${h}" fill="${p.c1}"/><rect x="${x+w/2}" y="${y}" width="${w/2}" height="${h}" fill="${p.c2||p.c1}"/></g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rad}" fill="none" stroke="${edge}"/></svg>`; }
+  if(p.shape==="oval"){ const rx=s*0.44,ry=s*0.3;
+    return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" style="display:block" aria-hidden="true"><ellipse cx="${c}" cy="${c}" rx="${rx}" ry="${ry}" fill="${p.c1}" stroke="${edge}"/>${p.scored?`<line x1="${c}" y1="${c-ry+2}" x2="${c}" y2="${c+ry-2}" stroke="${edge}"/>`:''}</svg>`; }
+  const r=s*0.42;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" style="display:block" aria-hidden="true"><circle cx="${c}" cy="${c}" r="${r}" fill="${p.c1}" stroke="${edge}"/>${p.scored?`<line x1="${c}" y1="${c-r+2}" x2="${c}" y2="${c+r-2}" stroke="${edge}"/>`:''}</svg>`;
+}
+function warnIcon(w){ const t=(w||'').toLowerCase(); if(t.includes('food'))return '🍎'; if(t.includes('crush'))return '✋'; if(t.includes('stop')||t.includes('doctor'))return '⚠️'; if(t.includes('water'))return '💧'; return '•'; }
+function warnChips(med){ if(!med||!med.warn||!med.warn.length) return ''; return `<div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:5px">${med.warn.map(w=>`<span class="warn-chip">${warnIcon(w)} ${w}</span>`).join('')}</div>`; }
+
+/* streak — consecutive days with every scheduled (non-PRN) dose taken */
+function dayPerfect(d){ const evs=eventsForDate(d).filter(e=>!e.med.prn); if(!evs.length) return null; return evs.every(e=>displayStatus(e)==="taken"); }
+function computeStreak(){ let streak=0; const today=new Date();
+  for(let back=0; back<400; back++){ const d=new Date(today); d.setDate(d.getDate()-back); const perfect=dayPerfect(d);
+    if(back===0){ if(perfect===true) streak++; continue; }      // today only adds if already perfect; never breaks
+    if(perfect===true) streak++; else if(perfect===null) continue; else break; }
+  return streak; }
+
 function screenToday(){
   const now=new Date();
   const groups=periodGroups(now);
@@ -543,10 +567,10 @@ function screenToday(){
     const overdue = g.status==="missed";
     const accent = done?"var(--taken)":overdue?"var(--missed)":g.status==="due"?"var(--accent)":"var(--line)";
     const n=g.pending.length||g.total;
-    const medList=g.events.map(e=>`<div class="row" style="gap:8px;margin:5px 0;align-items:flex-start">
-        <span style="font-size:18px;line-height:1.2">${e.med.icon}</span>
-        <div style="flex:1"><span style="font-weight:700;font-size:14px">${e.med.name} ${e.med.strength}</span>${e.med.highRisk?' <span class="badge b-miss">⚠ extra care</span>':''}
-          <div class="sub" style="font-size:11.5px">${e.med.sig}</div></div>
+    const medList=g.events.map(e=>`<div class="row" style="gap:11px;margin:8px 0;align-items:flex-start">
+        <span style="flex:0 0 36px;margin-top:2px">${pillSVG(e.med,36)}</span>
+        <div style="flex:1"><span style="font-weight:700;font-size:15px">${e.med.name} ${e.med.strength}</span>${e.med.highRisk?' <span class="badge b-miss">⚠ extra care</span>':''}
+          <div class="sub" style="font-size:13px">${e.med.sig}</div>${warnChips(e.med)}</div>
         ${e.logged?`<span class="badge ${e.logged.status==='taken'?'b-taken':'b-prn'}">${e.logged.status==='taken'?'✓ took':'not taken'}</span>`:''}
       </div>`).join("");
     let header,actions="";
@@ -557,7 +581,7 @@ function screenToday(){
     } else {
       const yesLabel = isCare ? (n>1?"Yes — all taken":"Yes — taken") : (n>1?"Yes — I took them all":"Yes — I took it");
       const missLabel = n>1 ? "I missed some" : "No, not yet";
-      const cls = isCare?"care":"accent";
+      const cls = isCare?"care":"confirm";
       header = overdue
         ? `<div class="sub" style="color:var(--missed);font-weight:700;font-size:13px">⚠ Not taken yet — did ${careMode()?ptName():'you'} take ${n>1?'them':'it'}?</div>`
         : `<div class="sub" style="font-size:13px">Did ${careMode()?ptName():'you'} take ${n>1?'all '+n+' medicines':(careMode()?possWord()+' medicine':'your medicine')}?</div>`;
@@ -588,13 +612,20 @@ function screenToday(){
       <div class="sub" style="color:var(--caregiver);font-weight:700">⚠ ${S.patient.name.split(' ')[0]} hasn't confirmed their ${overdueGroups.map(g=>g.period).join(" and ")} medicines</div>
       <div class="sub" style="margin-top:3px">You were alerted after ${S.escalateMins||30} minutes. You can mark them taken below, or check in.</div></div>`:"";
 
-  return `<div class="sub" style="margin:2px 2px 0;font-size:13px">${hello}${!isCare?', '+S.patient.name.split(' ')[0]:''} 👋${isCare?' · helping '+S.patient.name.split(' ')[0]:''}</div>
-    ${careBanner}${ring}
+  const streak=computeStreak();
+  const streakChip = streak>=2 ? `<div class="card" style="background:#FFF6E9;border-color:#F1D8A6;display:flex;align-items:center;gap:11px;padding:11px 14px;margin-top:8px">
+      <div style="font-size:26px">🔥</div>
+      <div><div style="font-weight:800;font-size:16px">${streak}-day streak!</div><div class="sub" style="font-size:13px">${isCare?ptName()+' has taken':"You've taken"} every dose ${streak} days running. Keep it going.</div></div></div>` : "";
+
+  return `<div class="sub" style="margin:2px 2px 0;font-size:14px">${hello}${!isCare?', '+S.patient.name.split(' ')[0]:''} 👋${isCare?' · helping '+S.patient.name.split(' ')[0]:''}</div>
+    ${careBanner}
+    ${streakChip}
+    ${pendingGroups.length?`<div class="eyebrow" style="margin-top:10px">To take now</div>${pendingGroups.map(periodCard).join("")}`:`<div class="card" style="text-align:center;margin-top:10px"><div style="font-size:34px">🎉</div><div class="name">All caught up</div><div class="sub">${isCare?ptName()+' has taken':"You've taken"} everything scheduled so far today.</div></div>`}
+    ${ring}
     <div class="sub" style="text-align:center;margin-top:-4px">${taken} of ${sched} medicines taken today</div>
     ${sugBanner}
-    ${pendingGroups.length?`<div class="eyebrow">To take</div>${pendingGroups.map(periodCard).join("")}`:`<div class="card" style="text-align:center"><div style="font-size:32px">🎉</div><div class="name">All caught up</div><div class="sub">You've taken everything scheduled so far today.</div></div>`}
     ${doneGroups.length?`<div class="eyebrow">Done</div>${doneGroups.map(periodCard).join("")}`:""}
-    <div class="card" style="background:none;border:none;text-align:center;margin:6px 0 0;padding:6px"><div style="font-size:10.5px;color:var(--muted);line-height:1.5">Not medical advice · a reminder tool. In an emergency call <b>911</b>. <a href="#" onclick="openLegal();return false" style="color:var(--primary);text-decoration:none">Privacy &amp; terms</a></div></div>
+    <div class="card" style="background:none;border:none;text-align:center;margin:6px 0 0;padding:6px"><div style="font-size:11px;color:var(--muted);line-height:1.5">Not medical advice · a reminder tool. In an emergency call <b>911</b>. <a href="#" onclick="openLegal();return false" style="color:var(--primary);text-decoration:none">Privacy &amp; terms</a></div></div>
     <div style="height:14px"></div>`;
 }
 
@@ -608,8 +639,9 @@ function screenMeds(){
   const rows=S.meds.map(m=>{
     const sched=m.prn?'As needed (no alarm)':(m.times.length?m.times.map(t=>`${periodLabel(t)} ${fmtTime(t)}`).join(" · "):'No time set');
     return `<div class="card"><div class="row">
-      <div class="pilldot" style="background:${m.highRisk?'#FBE6E4':'#E9F3F0'}">${m.icon}</div>
+      <div class="pilldot" style="background:${m.highRisk?'#FBE6E4':'#E9F3F0'}">${pillSVG(m,30)}</div>
       <div style="flex:1"><div class="name">${m.name} ${m.strength}</div><div class="sub">${m.sig}</div>
+        ${warnChips(m)}
         <div class="sub" style="margin-top:3px">⏰ ${sched}</div>
         <div class="sub" style="font-family:JetBrains Mono;font-size:10.5px;margin-top:2px">RxNorm ${m.rxnorm}${m.prn?'':' · '+m.freq}</div>
         ${m.highRisk?'<span class="badge b-miss" style="margin-top:6px;display:inline-block">⚠ high-risk class</span>':''}
@@ -761,12 +793,14 @@ function showAlarm(period){
   const care=careMode();
   fireNotif(care?`Time for ${ptName()}'s ${period} medicines`:`Time for your ${period} medicines`, `${n} ${many?'pills':'pill'} to take`);
   try{ if(navigator.vibrate) navigator.vibrate([300,150,300,150,300]); }catch(e){}  // haptic
-  const list=g.pending.map(e=>`${e.med.name} ${e.med.strength}`).join("<br>");
+  const pillRows=g.pending.map(e=>`<div style="display:flex;align-items:center;gap:11px;justify-content:center;margin:7px 0">
+      <span style="flex:0 0 32px">${pillSVG(e.med,32)}</span>
+      <div style="text-align:left"><div style="font-weight:700;font-size:16px">${e.med.name} ${e.med.strength}</div>${(e.med.warn&&e.med.warn.length)?`<div style="font-size:13px;opacity:.92">${e.med.warn.map(w=>warnIcon(w)+' '+w).join(' · ')}</div>`:''}</div></div>`).join("");
   const yesBtn = care ? (many?`Yes — ${subjPron()} took them all`:`Yes — ${subjPron()} took it`) : (many?'Yes — I took them all':'Yes — I took it');
   const noBtn  = care ? (many?'No — some not taken':'No — not yet') : (many?'No — I missed some':'No — not yet');
   document.getElementById("alarm").innerHTML=`<div class="time">${new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase()} · ${fmtTime(g.time)}</div>
     <div class="pic">💊</div><h3>${alarmHeading(period)}</h3>
-    <p style="font-size:15px;opacity:.92;margin:10px 18px;line-height:1.5">${many?`${care?'These':'You have these'} ${n} pills${care?'':' to take'}:`:'This medicine:'}<br><b>${list}</b></p>
+    <div style="margin:8px 18px"><p style="font-size:14px;opacity:.9;margin:0 0 2px">${many?`${care?'These':'You have these'} ${n} pills${care?'':' to take'}:`:'This medicine:'}</p>${pillRows}</div>
     <p style="font-size:15px;opacity:.95;margin:8px 18px 0;font-weight:700">${askLine(period, many)}</p>
     ${VOICE_OK?`<p style="font-size:12.5px;opacity:.8;margin:4px 18px 0">Tap a button, or just say “yes” or “no”.</p>`:''}
     <div style="width:100%;margin-top:12px">
@@ -904,7 +938,7 @@ function renderPartial(){
   const g=groupByPeriod(PSEL.period); const care=S.role==="caregiver";
   const rows=g.events.map(e=>{ const no=PSEL.not.has(e.key);
     return `<div class="psel-row ${no?'no':''}">
-        <span style="font-size:22px">${e.med.icon}</span>
+        <span style="flex:0 0 34px">${pillSVG(e.med,34)}</span>
         <div style="flex:1"><div style="font-weight:700;font-size:15px">${e.med.name} ${e.med.strength}</div><div class="sub" style="font-size:12px">${e.med.sig}</div></div>
         <div style="display:flex;flex-direction:column;gap:5px;flex:0 0 96px">
           <button class="psel-btn ${no?'':'on-took'}" onclick="setPartial('${e.key}',false)">✓ Took</button>

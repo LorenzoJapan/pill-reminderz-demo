@@ -582,6 +582,7 @@ function screenToday(){
       if(g.status==="skipped"){ header=`<div class="sub" style="color:var(--muted);font-weight:700;font-size:13px">Not taken · noted at ${fmtClock(new Date(g.lastLogged))}</div>`; }
       else { const who=g.byCare?`${S.caregiver.name.split(' ')[0]} confirmed`:"You took these";
         header=`<div class="sub" style="color:var(--taken);font-weight:700;font-size:13px">✓ ${who} at ${fmtClock(new Date(g.lastLogged))}${g.anyVoice?' · 🎤 by voice':''}</div>`; }
+      actions = `<button class="btn ghost" style="margin-top:8px;width:auto;padding:9px 16px;font-size:14px" onclick="openPartial('${g.period}',{correct:true})">✏️ Change this</button>`;
     } else {
       const yesLabel = isCare ? (n>1?"Yes — all taken":"Yes — taken") : (n>1?"Yes — I took them all":"Yes — I took it");
       const missLabel = n>1 ? "I missed some" : "No, not yet";
@@ -955,7 +956,8 @@ let PSEL=null;
 function openPartial(period, opts){
   opts=opts||{}; closeAlarm(); stopVoice();
   const g=groupByPeriod(period); if(!g){ return; }
-  PSEL={ period, not:new Set(), channel: opts.voice?"voice":"touch" };
+  PSEL={ period, not:new Set(), channel: opts.voice?"voice":"touch", correct: !!opts.correct };
+  if(opts.correct){ g.events.forEach(e=>{ if(e.logged && e.logged.status!=="taken") PSEL.not.add(e.key); }); }  // reflect what's currently logged
   (opts.named||[]).forEach(id=>{ const ev=g.events.find(x=>x.med.id===id); if(ev) PSEL.not.add(ev.key); });
   renderPartial();
   if(opts.voice && VOICE_OK) partialListen();
@@ -972,13 +974,13 @@ function renderPartial(){
         </div></div>`; }).join("");
   const nNot=PSEL.not.size;
   document.getElementById("partial").innerHTML=`<div class="psel-card">
-      <div style="display:flex;justify-content:space-between;align-items:center"><div class="sheet-h">Which ones did ${careMode()?ptName():'you'} take?</div><button class="iconbtn" onclick="closePartial()">✕</button></div>
-      <div class="sub" style="margin-bottom:8px">For each medicine, tap <b>Took</b> or <b>Didn't</b>${VOICE_OK?(', or say the names '+(careMode()?subjPron():'you')+" didn't take"):''}.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><div class="sheet-h">${PSEL.correct?'Fix — ':''}Which ones did ${careMode()?ptName():'you'} take?</div><button class="iconbtn" onclick="closePartial()">✕</button></div>
+      <div class="sub" style="margin-bottom:8px">${PSEL.correct?'Update what was recorded. ':''}For each medicine, tap <b>Took</b> or <b>Didn't</b>${VOICE_OK?(', or say the names '+(careMode()?subjPron():'you')+" didn't take"):''}.</div>
       ${rows}
       <div id="pheard" class="sub" style="min-height:18px;color:var(--primary);font-weight:600;margin-top:4px"></div>
       <div class="btnrow" style="margin-top:8px">
         ${VOICE_OK?`<button class="micbtn ${care?'care':''}" style="flex:0 0 56px" title="Use voice" onclick="partialListen()">🎤</button>`:''}
-        <button class="btn ${care?'care':'primary'}" onclick="applyPartial()">Save</button></div></div>`;
+        <button class="btn ${care?'care':'primary'}" onclick="applyPartial()">${PSEL.correct?'Update':'Save'}</button></div></div>`;
   document.getElementById("partial").classList.add("show");
 }
 function setPartial(key, notTaken){ if(notTaken)PSEL.not.add(key); else PSEL.not.delete(key); renderPartial(); }
@@ -1006,11 +1008,12 @@ function applyPartial(){
   const g=groupByPeriod(PSEL.period); const now=new Date().toISOString();
   const keys=g.events.map(e=>e.key); recordLast(keys);
   g.events.forEach(e=>{ const st=PSEL.not.has(e.key)?"skipped":"taken"; S.log[e.key]={status:st, loggedAt:now, by:S.role, channel:PSEL.channel||"touch"}; });
-  const nNot=PSEL.not.size; PSEL=null;
+  const nNot=PSEL.not.size; const wasCorrect=PSEL.correct; PSEL=null;
   document.getElementById("partial").classList.remove("show");
   save(); render();
   try{ if(navigator.vibrate) navigator.vibrate(60); }catch(e){}
-  showDone(nNot? (careMode()?`Saved for ${ptName()} — thank you`:"Saved — thank you") : (careMode()?`Confirmed for ${ptName()} — thank you`:"All done — nice work!"), nNot? `We'll remind ${careMode()?ptName():'you'} about the ${nNot} not taken.` : "", keys);
+  if(wasCorrect){ showDone("Updated ✓", nNot?`${nNot} marked as not taken.`:"All marked as taken.", keys); }
+  else { showDone(nNot? (careMode()?`Saved for ${ptName()} — thank you`:"Saved — thank you") : (careMode()?`Confirmed for ${ptName()} — thank you`:"All done — nice work!"), nNot? `We'll remind ${careMode()?ptName():'you'} about the ${nNot} not taken.` : "", keys); }
 }
 function closePartial(){ stopVoice(); PSEL=null; document.getElementById("partial").classList.remove("show"); }
 

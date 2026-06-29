@@ -3,7 +3,7 @@
 **A patient-facing SMART on FHIR medication reminder & adherence app.**
 Reminders follow the Universal Medication Schedule (IOM). Doses are confirmed by **touch or voice**, by the **patient or a linked family member**, and adherence can be shared as a report with a physician of the patient's choice.
 
-> **Status:** Working front-end prototype (installable PWA) · v0.10 · Data schema v4
+> **Status:** Working front-end prototype (installable PWA) · v0.11 · Data schema v4
 > **Last updated:** June 2026
 > **Audience:** internal review & hands-on testing
 
@@ -160,6 +160,8 @@ See `pill_reminderz_plan.html` for the detailed architecture, data-flow diagrams
 ---
 
 ## Changelog
+
+- **v0.11 — Correct a logged dose:** completed period cards now have a **"✏️ Change this"** button that reopens the per-medicine picker pre-filled with what was recorded, so a mistaken Taken/Not-taken can be fixed. Scoped to **the same day**; either patient or family can correct, and the corrected entry keeps who/when/how attribution for the report.
 
 - **v0.10 — No-response follow-up:** if a dose isn't confirmed, the app now automatically **re-reminds the patient** (configurable: after 10/15/20/30 min, Once / Twice / Until answered) with a "🔁 Follow-up reminder" before family is alerted at the escalation time. Settings → Reminders & follow-up. *Works while the app is open; reliable closed-app delivery needs the native build.*
 

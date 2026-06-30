@@ -107,10 +107,10 @@ body.big #screen, body.big #alarm, body.big #voice, body.big #partial, body.big 
 .eyebrow{font-family:"JetBrains Mono";font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:18px 2px 2px}
 
 /* ring */
-.ring{width:172px;height:172px;border-radius:50%;margin:8px auto;display:flex;align-items:center;justify-content:center}
-.ring .inner{width:138px;height:138px;border-radius:50%;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center}
-.ring .big{font-family:"Bricolage Grotesque";font-weight:800;font-size:42px;letter-spacing:-.03em;line-height:1}
-.ring .lbl{font-size:11.5px;color:var(--muted);margin-top:4px}
+.ring{width:108px;height:108px;border-radius:50%;margin:6px auto;display:flex;align-items:center;justify-content:center}
+.ring .inner{width:86px;height:86px;border-radius:50%;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .big{font-family:"Bricolage Grotesque";font-weight:800;font-size:27px;letter-spacing:-.03em;line-height:1}
+.ring .lbl{font-size:11px;color:var(--muted);margin-top:3px}
 
 input[type=time]{font-family:"JetBrains Mono";font-size:13px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:var(--surface-2);color:var(--ink)}
 .timechips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
@@ -359,14 +359,14 @@ function setDemo(mode){
 /* ---------- adherence metrics over N days (incl today's logged) ---------- */
 function metrics(days){
   const today=new Date();
-  const perMed={}; let sched=0, taken=0, onTime=0, byCare=0, byPt=0;
+  const perMed={}; let sched=0, taken=0, confirmedNo=0, noResp=0, onTime=0, byCare=0, byPt=0;
   for(let back=days-1;back>=0;back--){
     const d=new Date(today); d.setDate(d.getDate()-back);
     eventsForDate(d).forEach(ev=>{
       // only count doses whose time has passed (or today's logged)
       if(ev.when>today && !ev.logged) return;
       sched++;
-      perMed[ev.med.id]=perMed[ev.med.id]||{name:ev.med.name,strength:ev.med.strength,s:0,t:0,miss:0};
+      perMed[ev.med.id]=perMed[ev.med.id]||{name:ev.med.name,strength:ev.med.strength,s:0,t:0,no:0,nr:0};
       perMed[ev.med.id].s++;
       const st=displayStatus(ev);
       if(st==="taken"){
@@ -375,10 +375,11 @@ function metrics(days){
         if(l&&l.loggedAt){ const late=(new Date(l.loggedAt)-ev.when)/60000; if(Math.abs(late)<=60) onTime++; }
         else onTime++;
         if(l&&l.by==="caregiver") byCare++; else byPt++;
-      } else if(st==="missed"||st==="skipped"){ perMed[ev.med.id].miss++; }
+      } else if(st==="skipped"){ confirmedNo++; perMed[ev.med.id].no++; }       // explicitly marked not taken
+      else if(st==="missed"){ noResp++; perMed[ev.med.id].nr++; }              // never confirmed (no response)
     });
   }
-  return { sched, taken, onTime, byCare, byPt,
+  return { sched, taken, confirmedNo, noResp, onTime, byCare, byPt,
     pdc: sched?Math.round(taken/sched*100):0,
     onTimeRate: taken?Math.round(onTime/taken*100):0, perMed };
 }
@@ -627,7 +628,6 @@ function screenToday(){
     ${streakChip}
     ${pendingGroups.length?`<div class="eyebrow" style="margin-top:10px">To take now</div>${pendingGroups.map(periodCard).join("")}`:`<div class="card" style="text-align:center;margin-top:10px"><div style="font-size:34px">🎉</div><div class="name">All caught up</div><div class="sub">${isCare?ptName()+' has taken':"You've taken"} everything scheduled so far today.</div></div>`}
     ${ring}
-    <div class="sub" style="text-align:center;margin-top:-4px">${taken} of ${sched} medicines taken today</div>
     ${sugBanner}
     ${doneGroups.length?`<div class="eyebrow">Done</div>${doneGroups.map(periodCard).join("")}`:""}
     <div class="card" style="background:none;border:none;text-align:center;margin:6px 0 0;padding:6px"><div style="font-size:11px;color:var(--muted);line-height:1.5">Not medical advice · a reminder tool. In an emergency call <b>911</b>. <a href="#" onclick="openLegal();return false" style="color:var(--primary);text-decoration:none">Privacy &amp; terms</a></div></div>
@@ -670,11 +670,21 @@ function screenAdherence(){
   const perMed=Object.values(M.perMed).map(p=>{
     const pct=p.s?Math.round(p.t/p.s*100):0;
     const color=pct>=85?'var(--taken)':pct>=70?'var(--amber)':'var(--missed)';
+    const detail=[`${p.t} taken`]; if(p.no)detail.push(`${p.no} not taken`); if(p.nr)detail.push(`${p.nr} no response`);
     return `<div class="card"><div class="row"><div style="flex:1"><div class="name" style="font-size:14px">${p.name} ${p.strength}</div>
-      <div class="sub">${p.t} of ${p.s} doses · ${p.miss} missed</div></div>
+      <div class="sub">${detail.join(' · ')} (of ${p.s})</div></div>
       <div style="font-family:Bricolage Grotesque;font-weight:800;font-size:22px;color:${color}">${pct}%</div></div>
       <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div></div>`;
   }).join("");
+
+  // overall taken / not-taken / no-response split
+  const tp=M.sched?Math.round(M.taken/M.sched*100):0, np=M.sched?Math.round(M.confirmedNo/M.sched*100):0, rp=M.sched?(100-tp-np):0;
+  const splitBar=`<div style="display:flex;height:16px;border-radius:8px;overflow:hidden;margin-top:6px">
+      ${tp?`<div style="width:${tp}%;background:var(--taken)"></div>`:''}
+      ${np?`<div style="width:${np}%;background:var(--missed)"></div>`:''}
+      ${rp?`<div style="width:${rp}%;background:#C2CCC8"></div>`:''}</div>
+    <div class="sub" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12.5px">
+      <span>🟩 Taken ${M.taken}</span><span>🟥 Not taken ${M.confirmedNo}</span><span>⬜ No response ${M.noResp}</span></div>`;
 
   // 14-day overall heat strip
   const today=new Date(); const cells=[];
@@ -692,7 +702,8 @@ function screenAdherence(){
       <div><div style="font-family:Bricolage Grotesque;font-weight:800;font-size:30px;color:var(--taken)">${M.pdc}%</div><div class="sub">taken</div></div>
       <div><div style="font-family:Bricolage Grotesque;font-weight:800;font-size:30px">${M.onTimeRate}%</div><div class="sub">on time</div></div>
       <div><div style="font-family:Bricolage Grotesque;font-weight:800;font-size:30px">${M.taken}</div><div class="sub">of ${M.sched}</div></div>
-    </div></div>
+    </div>${splitBar}</div>
+    <div class="card" style="background:var(--surface-2)"><div class="sub" style="font-size:12.5px"><b>No response</b> = a scheduled dose that was never confirmed taken or not-taken. It may have been missed, or just not logged — so it's shown separately from doses explicitly marked not taken.</div></div>
     <div class="eyebrow">Daily overview (last ${w} days)</div>
     <div class="card"><div class="cal">${cells.join("")}</div>
       <div class="sub" style="margin-top:8px;display:flex;gap:12px"><span>🟩 ≥85%</span><span>🟧 50–84%</span><span>🟥 &lt;50%</span></div></div>
@@ -706,7 +717,7 @@ function setWin(n){ S._win=n; render(); }
 /* ---------- SHARE ---------- */
 function screenShare(){
   const w=S._shareWin||30; const M=metrics(w);
-  const lines=Object.values(M.perMed).map(p=>{const pct=p.s?Math.round(p.t/p.s*100):0;return `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${p.name} ${p.strength}</span><span><b>${pct}%</b> · ${p.miss} missed</span></div>`;}).join("");
+  const lines=Object.values(M.perMed).map(p=>{const pct=p.s?Math.round(p.t/p.s*100):0;return `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${p.name} ${p.strength}</span><span><b>${pct}%</b> taken · ${p.nr} no response, ${p.no} not taken</span></div>`;}).join("");
   return `<div class="h2" style="margin-top:4px">Share report</div>
     <p class="sub" style="margin:4px 2px 6px">Patient-initiated. Generates a PDF and a FHIR Bundle for the physician you choose.</p>
     <div class="card"><div class="eyebrow" style="margin:0 0 6px">Date range</div>
@@ -725,8 +736,8 @@ function setShareWin(n){ S._shareWin=n; render(); }
 function openReport(){
   const w=S._shareWin||30; const M=metrics(w);
   const range=(()=>{const e=new Date();const s=new Date();s.setDate(s.getDate()-w+1);const f=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});return `${f(s)} – ${f(e)}, ${e.getFullYear()}`;})();
-  const lead=(()=>{const arr=Object.values(M.perMed).sort((a,b)=>(a.t/a.s)-(b.t/b.s));const worst=arr[0];if(!worst)return"";const pct=Math.round(worst.t/worst.s*100);return `${worst.name} ${pct}% taken, ${worst.miss} missed`;})();
-  const rows=Object.values(M.perMed).map(p=>{const pct=p.s?Math.round(p.t/p.s*100):0;const color=pct>=85?'var(--taken)':pct>=70?'var(--amber)':'var(--missed)';return `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><b>${p.name} ${p.strength}</b><span style="color:${color}"><b>${pct}%</b></span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div><div class="sub">${p.t}/${p.s} taken · ${p.miss} missed</div></div>`;}).join("");
+  const lead=(()=>{const arr=Object.values(M.perMed).sort((a,b)=>(a.t/a.s)-(b.t/b.s));const worst=arr[0];if(!worst)return"";const pct=Math.round(worst.t/worst.s*100);return `${worst.name} ${pct}% taken, ${(worst.no+worst.nr)} not taken/no response`;})();
+  const rows=Object.values(M.perMed).map(p=>{const pct=p.s?Math.round(p.t/p.s*100):0;const color=pct>=85?'var(--taken)':pct>=70?'var(--amber)':'var(--missed)';return `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><b>${p.name} ${p.strength}</b><span style="color:${color}"><b>${pct}%</b></span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div><div class="sub">${p.t}/${p.s} taken · ${p.no} not taken · ${p.nr} no response</div></div>`;}).join("");
   const bundle = buildBundle(w);
   const voiceCount=(()=>{const today=new Date();let c=0;for(let b=w-1;b>=0;b--){const d=new Date(today);d.setDate(d.getDate()-b);eventsForDate(d).forEach(ev=>{if(ev.logged&&ev.logged.channel==="voice")c++;});}return c;})();
   document.getElementById("sheetCard").innerHTML = `<div id="printable" class="report">

@@ -407,8 +407,16 @@ function lockOn(){ return !!(S.lock && S.lock.enabled); }
 function hashPin(p){ try{ return btoa(unescape(encodeURIComponent("pz:"+p+":v1"))); }catch(e){ return "x"+p; } }  // trivial obfuscation only
 function b64ToBuf(b){ const s=atob(b), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i); return u.buffer; }
 function bufToB64(buf){ const u=new Uint8Array(buf); let s=""; for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]); return btoa(s); }
+let LKMODE=null;
 function showLock(){
   const setup = !(S.lock && S.lock.pin);
+  const bioOn = !!(S.lock && S.lock.bio && S.lock.credId) && !!window.PublicKeyCredential;
+  document.getElementById("lock").classList.add("show");
+  if(!setup && bioOn && LKMODE!=="pin"){ LKMODE="bio"; renderLockBio(); setTimeout(lockBio, 300); }   // Face ID first
+  else renderLockPin(setup);
+}
+function renderLockPin(setup){
+  LKMODE="pin";
   const bioOn = !!(S.lock && S.lock.bio && S.lock.credId) && !!window.PublicKeyCredential;
   const title = setup ? (LKSTAGE==="confirm"?"Re-enter to confirm":"Create a 4-digit PIN") : "Enter your PIN";
   const keys=[1,2,3,4,5,6,7,8,9].map(n=>`<button class="lk-key" onclick="lockDigit('${n}')">${n}</button>`).join("");
@@ -422,10 +430,19 @@ function showLock(){
         <button class="lk-key ghost" onclick="lockClear()">Clear</button>
         <button class="lk-key" onclick="lockDigit('0')">0</button>
         <button class="lk-key ghost" onclick="lockDel()">⌫</button></div>
-      ${(!setup&&bioOn)?`<button class="btn" style="background:rgba(255,255,255,.16);color:#fff;margin-top:14px" onclick="lockBio()">👆 Use Face ID / fingerprint</button>`:''}</div>`;
-  document.getElementById("lock").classList.add("show");
-  if(!setup && bioOn) setTimeout(lockBio, 350);   // auto-offer biometrics
+      ${(!setup&&bioOn)?`<button class="btn" style="background:rgba(255,255,255,.16);color:#fff;margin-top:14px" onclick="lockRetryBio()">👆 Use Face ID instead</button>`:''}</div>`;
 }
+function renderLockBio(){
+  document.getElementById("lock").innerHTML=`<div class="lk-card">
+      <div style="font-size:52px">🙂</div>
+      <div class="lk-title">Unlock with Face ID</div>
+      <div class="sub" style="color:#fff;opacity:.8;margin-top:4px">Look at your phone to open Pill Reminderz</div>
+      <div id="lkmsg" class="sub" style="min-height:18px;color:#FFD9D4;font-weight:600;margin-top:10px"></div>
+      <button class="btn" style="background:#fff;color:var(--primary-deep);margin-top:16px" onclick="lockBio()">👆 Try Face ID</button>
+      <button class="btn" style="background:rgba(255,255,255,.16);color:#fff;margin-top:9px" onclick="lockUsePin()">Enter PIN instead</button></div>`;
+}
+function lockUsePin(){ LKBUF=""; renderLockPin(false); }
+function lockRetryBio(){ LKMODE="bio"; renderLockBio(); setTimeout(lockBio, 200); }
 function dotsHTML(){ return Array.from({length:4}).map((_,i)=>`<span class="lk-dot ${i<LKBUF.length?'on':''}"></span>`).join(""); }
 function refreshDots(){ const w=document.querySelector('.lk-dots'); if(w) w.innerHTML=dotsHTML(); }
 function lockMsg(m){ const e=document.getElementById("lkmsg"); if(e) e.textContent=m||""; }
@@ -448,14 +465,14 @@ function lockBio(){
   try{
     navigator.credentials.get({ publicKey:{ challenge:crypto.getRandomValues(new Uint8Array(16)),
       allowCredentials:[{ type:"public-key", id:b64ToBuf(S.lock.credId) }], userVerification:"required", timeout:20000, rpId:location.hostname } })
-      .then(()=>{ UNLOCKED=true; hideLock(); render(); }).catch(()=>{ lockMsg("Use your PIN"); });
-  }catch(e){}
+      .then(()=>{ UNLOCKED=true; hideLock(); render(); }).catch(()=>{ lockMsg("Face ID didn't work — try again or use your PIN"); });
+  }catch(e){ lockMsg("Face ID unavailable — use your PIN"); }
 }
 /* settings actions */
 function lockEnable(){ LKBUF="";LKSTAGE="";LKFIRST=""; if(!(S.lock&&S.lock.pin)){ closeSheet(); UNLOCKED=false; showLock(); } else { toast("App lock already set"); } }
 function lockDisable(){ S.lock={enabled:false,pin:null,bio:false,credId:null}; save(); openSettings(); toast("App lock off"); }
 function lockChangePin(){ S.lock.pin=null; S.lock.bio=false; S.lock.credId=null; save(); closeSheet(); LKBUF="";LKSTAGE="";LKFIRST=""; UNLOCKED=false; showLock(); }
-function lockNow(){ if(lockOn()){ UNLOCKED=false; closeSheet(); render(); } }
+function lockNow(){ if(lockOn()){ UNLOCKED=false; LKMODE=null; LKBUF=""; closeSheet(); render(); } }
 function enableBio(){
   if(!window.PublicKeyCredential){ toast("Biometrics not supported in this browser"); return; }
   if(!(S.lock&&S.lock.pin)){ toast("Set a PIN first"); return; }

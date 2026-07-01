@@ -3,7 +3,7 @@
 **A patient-facing SMART on FHIR medication reminder & adherence app.**
 Reminders follow the Universal Medication Schedule (IOM). Doses are confirmed by **touch or voice**, by the **patient or a linked family member**, and adherence can be shared as a report with a physician of the patient's choice.
 
-> **Status:** Working front-end prototype (installable PWA) · v0.13 · Data schema v4
+> **Status:** Working front-end prototype (installable PWA) · v0.14 · Data schema v4
 > **Last updated:** June 2026
 > **Audience:** internal review & hands-on testing
 
@@ -160,6 +160,8 @@ See `pill_reminderz_plan.html` for the detailed architecture, data-flow diagrams
 ---
 
 ## Changelog
+
+- **v0.14 — Face ID first:** when biometric unlock is enabled, the lock screen now opens straight into a Face ID / fingerprint prompt and only falls back to the PIN pad if it fails, is cancelled, or isn't available (with an "Enter PIN instead" option always present). Still a demo stand-in; biometrics need HTTPS and are most reliable in the Safari tab / a native build.
 
 - **v0.13 — Demo app lock:** optional PIN gate on open (Settings → App lock), with an optional Face ID / fingerprint unlock via WebAuthn that falls back to PIN. Clearly labeled a demo stand-in — real patient-data protection requires SMART on FHIR authentication and Emory privacy/security review; the PIN is stored on-device and is not real security.
 

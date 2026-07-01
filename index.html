@@ -92,6 +92,18 @@ body.big #screen, body.big #alarm, body.big #voice, body.big #partial, body.big 
 /* voice read-back confirm */
 #readback{position:absolute;inset:0;z-index:84;background:linear-gradient(160deg,#0B6E5F,#06403a);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center}
 #readback.show{display:flex}
+
+/* app lock (demo) */
+#lock{position:absolute;inset:0;z-index:95;background:linear-gradient(165deg,#0B6E5F,#06403a);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+#lock.show{display:flex}
+.lk-card{width:100%;max-width:320px;text-align:center}
+.lk-title{font-family:"Bricolage Grotesque";font-weight:800;font-size:22px;margin-top:10px}
+.lk-dots{display:flex;gap:14px;justify-content:center;margin:16px 0 6px}
+.lk-dot{width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,255,255,.7)}
+.lk-dot.on{background:#fff;border-color:#fff}
+.lk-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.lk-key{min-height:60px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:14px;font-size:24px;font-weight:700;font-family:inherit;cursor:pointer}
+.lk-key.ghost{font-size:15px;background:transparent}
 .badge{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:20px;font-family:"JetBrains Mono";white-space:nowrap}
 .b-due{background:#FCEAE0;color:var(--accent)} .b-taken{background:#E3F3ED;color:var(--taken)}
 .b-soon{background:#FBF1DC;color:var(--amber)} .b-care{background:#EEEBFB;color:var(--caregiver)}
@@ -220,6 +232,7 @@ details>summary::-webkit-details-marker{display:none}
   <div id="voice"></div>
   <div id="partial"></div>
   <div id="readback"></div>
+  <div id="lock"></div>
   <div id="done"></div>
   <div id="consent"></div>
   <div id="sheet"><div class="sheet-card" id="sheetCard"></div></div>
@@ -286,7 +299,8 @@ function load(){
     log: {},                    // key -> {status, loggedAt, by, channel}
     seeded:false,
     demoMode:"history",         // history | empty (testing toggle)
-    bigText:false               // larger-text accessibility mode
+    bigText:false,              // larger-text accessibility mode
+    lock:{ enabled:false, pin:null, bio:false, credId:null }  // demo app lock (NOT real PHI security)
   };
 }
 function save(){ STORE.set("pr_state", JSON.stringify(S)); }
@@ -387,8 +401,80 @@ function metrics(days){
 /* ===================================================================== */
 /* RENDER                                                                */
 /* ===================================================================== */
+/* ---------- app lock (DEMO — not real PHI security) ---------- */
+let UNLOCKED=false, LKBUF="", LKSTAGE="", LKFIRST="";
+function lockOn(){ return !!(S.lock && S.lock.enabled); }
+function hashPin(p){ try{ return btoa(unescape(encodeURIComponent("pz:"+p+":v1"))); }catch(e){ return "x"+p; } }  // trivial obfuscation only
+function b64ToBuf(b){ const s=atob(b), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i); return u.buffer; }
+function bufToB64(buf){ const u=new Uint8Array(buf); let s=""; for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]); return btoa(s); }
+function showLock(){
+  const setup = !(S.lock && S.lock.pin);
+  const bioOn = !!(S.lock && S.lock.bio && S.lock.credId) && !!window.PublicKeyCredential;
+  const title = setup ? (LKSTAGE==="confirm"?"Re-enter to confirm":"Create a 4-digit PIN") : "Enter your PIN";
+  const keys=[1,2,3,4,5,6,7,8,9].map(n=>`<button class="lk-key" onclick="lockDigit('${n}')">${n}</button>`).join("");
+  document.getElementById("lock").innerHTML=`<div class="lk-card">
+      <div style="font-size:34px">🔒</div>
+      <div class="lk-title">${title}</div>
+      <div class="sub" style="color:#fff;opacity:.8;margin-top:2px">${setup?'Demo lock — not real PHI security':'Pill Reminderz'}</div>
+      <div class="lk-dots">${dotsHTML()}</div>
+      <div id="lkmsg" class="sub" style="min-height:18px;color:#FFD9D4;font-weight:600"></div>
+      <div class="lk-pad">${keys}
+        <button class="lk-key ghost" onclick="lockClear()">Clear</button>
+        <button class="lk-key" onclick="lockDigit('0')">0</button>
+        <button class="lk-key ghost" onclick="lockDel()">⌫</button></div>
+      ${(!setup&&bioOn)?`<button class="btn" style="background:rgba(255,255,255,.16);color:#fff;margin-top:14px" onclick="lockBio()">👆 Use Face ID / fingerprint</button>`:''}</div>`;
+  document.getElementById("lock").classList.add("show");
+  if(!setup && bioOn) setTimeout(lockBio, 350);   // auto-offer biometrics
+}
+function dotsHTML(){ return Array.from({length:4}).map((_,i)=>`<span class="lk-dot ${i<LKBUF.length?'on':''}"></span>`).join(""); }
+function refreshDots(){ const w=document.querySelector('.lk-dots'); if(w) w.innerHTML=dotsHTML(); }
+function lockMsg(m){ const e=document.getElementById("lkmsg"); if(e) e.textContent=m||""; }
+function lockDigit(n){ if(LKBUF.length>=4) return; LKBUF+=n; refreshDots(); if(LKBUF.length===4){ const setup=!(S.lock&&S.lock.pin); setTimeout(()=>submitLock(setup),120); } }
+function lockDel(){ LKBUF=LKBUF.slice(0,-1); refreshDots(); lockMsg(""); }
+function lockClear(){ LKBUF=""; refreshDots(); lockMsg(""); }
+function submitLock(setup){
+  if(setup){
+    if(LKSTAGE!=="confirm"){ LKFIRST=LKBUF; LKBUF=""; LKSTAGE="confirm"; showLock(); }
+    else if(LKBUF===LKFIRST){ S.lock=S.lock||{}; S.lock.pin=hashPin(LKBUF); S.lock.enabled=true; LKBUF="";LKSTAGE="";LKFIRST=""; UNLOCKED=true; save(); hideLock(); render(); toast("App lock is on"); }
+    else { LKBUF="";LKSTAGE="";LKFIRST=""; refreshDots(); lockMsg("PINs didn't match — start again"); }
+  } else {
+    if(hashPin(LKBUF)===S.lock.pin){ LKBUF=""; UNLOCKED=true; hideLock(); render(); }
+    else { LKBUF=""; refreshDots(); lockMsg("Wrong PIN — try again"); try{if(navigator.vibrate)navigator.vibrate(120);}catch(e){} }
+  }
+}
+function hideLock(){ document.getElementById("lock").classList.remove("show"); }
+function lockBio(){
+  if(!(S.lock&&S.lock.bio&&S.lock.credId&&window.PublicKeyCredential)) return;
+  try{
+    navigator.credentials.get({ publicKey:{ challenge:crypto.getRandomValues(new Uint8Array(16)),
+      allowCredentials:[{ type:"public-key", id:b64ToBuf(S.lock.credId) }], userVerification:"required", timeout:20000, rpId:location.hostname } })
+      .then(()=>{ UNLOCKED=true; hideLock(); render(); }).catch(()=>{ lockMsg("Use your PIN"); });
+  }catch(e){}
+}
+/* settings actions */
+function lockEnable(){ LKBUF="";LKSTAGE="";LKFIRST=""; if(!(S.lock&&S.lock.pin)){ closeSheet(); UNLOCKED=false; showLock(); } else { toast("App lock already set"); } }
+function lockDisable(){ S.lock={enabled:false,pin:null,bio:false,credId:null}; save(); openSettings(); toast("App lock off"); }
+function lockChangePin(){ S.lock.pin=null; S.lock.bio=false; S.lock.credId=null; save(); closeSheet(); LKBUF="";LKSTAGE="";LKFIRST=""; UNLOCKED=false; showLock(); }
+function lockNow(){ if(lockOn()){ UNLOCKED=false; closeSheet(); render(); } }
+function enableBio(){
+  if(!window.PublicKeyCredential){ toast("Biometrics not supported in this browser"); return; }
+  if(!(S.lock&&S.lock.pin)){ toast("Set a PIN first"); return; }
+  try{
+    navigator.credentials.create({ publicKey:{ challenge:crypto.getRandomValues(new Uint8Array(16)),
+      rp:{ name:"Pill Reminderz", id:location.hostname },
+      user:{ id:crypto.getRandomValues(new Uint8Array(8)), name:"patient", displayName:"Patient" },
+      pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+      authenticatorSelection:{ authenticatorAttachment:"platform", userVerification:"required" },
+      timeout:20000, attestation:"none" } })
+      .then(cred=>{ S.lock.bio=true; S.lock.credId=bufToB64(cred.rawId); save(); openSettings(); toast("Biometric unlock on"); })
+      .catch(()=>toast("Couldn't set up biometrics — PIN still works"));
+  }catch(e){ toast("Biometrics unavailable — PIN still works"); }
+}
+function disableBio(){ S.lock.bio=false; S.lock.credId=null; save(); openSettings(); toast("Biometric unlock off"); }
+
 function render(){
   document.body.classList.toggle("big", !!S.bigText);
+  if(S.consented && lockOn() && !UNLOCKED){ showLock(); return; }   // demo app lock
   if(!S.consented){ showConsent(); }
   const v=document.getElementById("view");
   const nav=document.getElementById("navwrap");
@@ -1064,6 +1150,15 @@ function openSettings(){
       <div class="row" style="justify-content:space-between"><span style="font-size:15px;font-weight:600">Larger text &amp; buttons</span>
         <button class="btn ${S.bigText?'primary':'ghost'}" style="width:auto;padding:8px 16px;font-size:14px" onclick="toggleBigText()">${S.bigText?'On':'Off'}</button></div>
       <div class="sub" style="margin-top:6px">Makes everything bigger for easier reading and tapping. Your phone's own text-size and zoom settings also apply.</div></div>
+    <div class="card"><div class="eyebrow" style="margin:0 0 6px">App lock (demo)</div>
+      <div class="row" style="justify-content:space-between"><span style="font-size:15px;font-weight:600">Require a PIN to open</span>
+        <button class="btn ${lockOn()?'primary':'ghost'}" style="width:auto;padding:8px 16px;font-size:14px" onclick="${lockOn()?'lockDisable()':'lockEnable()'}">${lockOn()?'On':'Off'}</button></div>
+      ${lockOn()?`<div class="btnrow" style="margin-top:8px">
+          <button class="btn ghost" style="padding:9px;font-size:13px" onclick="lockChangePin()">Change PIN</button>
+          <button class="btn ghost" style="padding:9px;font-size:13px" onclick="lockNow()">Lock now</button></div>
+        <div class="row" style="justify-content:space-between;margin-top:10px"><span style="font-size:14px;font-weight:600">Face ID / fingerprint unlock</span>
+          <button class="btn ${(S.lock&&S.lock.bio)?'primary':'ghost'}" style="width:auto;padding:8px 16px;font-size:14px" onclick="${(S.lock&&S.lock.bio)?'disableBio()':'enableBio()'}">${(S.lock&&S.lock.bio)?'On':'Off'}</button></div>`:''}
+      <div class="sub" style="margin-top:8px">⚠ Demo only. Real patient-data protection needs proper authentication (SMART on FHIR sign-in) reviewed by Emory privacy/security — the PIN is stored on this device and isn't real security.</div></div>
     <div class="card"><div class="eyebrow" style="margin:0 0 4px">Voice verification</div>
       ${VOICE_OK?'<button class="btn ghost" onclick="closeSheet();voiceCheck()">🎤 Try a voice confirmation</button>':''}
       <div class="sub" style="margin-top:6px">${VOICE_OK?'Confirm hands-free — the reminder is read aloud, then listens for &ldquo;yes,&rdquo; &ldquo;no,&rdquo; or the names you did not take. Works for patient or family.':(VOICE_BLOCK==="iospwa"?'⚠ On iPhone, Apple only allows voice in the <b>Safari browser</b> — not in this installed Home-Screen app. Open the site in Safari to use voice. Touch works everywhere. (A future native build enables in-app voice on iPhone.)':'⚠ Speech recognition is not available in this browser. Touch works everywhere; for voice try Chrome, Edge, or Safari.')}</div></div>

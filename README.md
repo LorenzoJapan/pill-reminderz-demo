@@ -3,7 +3,7 @@
 **A patient-facing SMART on FHIR medication reminder & adherence app.**
 Reminders follow the Universal Medication Schedule (IOM). Doses are confirmed by **touch or voice**, by the **patient or a linked family member**, and adherence can be shared as a report with a physician of the patient's choice.
 
-> **Status:** Working front-end prototype (installable PWA) · v0.14 · Data schema v4
+> **Status:** Working front-end prototype (installable PWA) · v0.19 · Data schema v4
 > **Last updated:** June 2026
 > **Audience:** internal review & hands-on testing
 
@@ -160,6 +160,18 @@ See `pill_reminderz_plan.html` for the detailed architecture, data-flow diagrams
 ---
 
 ## Changelog
+
+- **v0.19 — Beyond reminders (intentional non-adherence):** four evidence-aligned additions. (1) **Reason-for-not-taking capture** — after a dose is marked not taken, a blame-free picker asks why (side effects, don't need it, felt fine, cost, ran out, forgot), stored with the entry for the report/care team. (2) **Right-moment education** — belief-driven reasons surface a plain-language "why this matters" for that medicine, with a "share my reason with the care team" action; education is also available anytime via "ⓘ Why this matters" on the Meds screen. (3) **Real medication photos** — caregivers can add/replace a photo of each pill (stored on-device), shown in place of the drawn graphic everywhere. (4) **Patient-simple / caregiver-rich split** — the patient sees just Today + Meds; Adherence and Share appear in Family mode, keeping the everyday surface simple.
+
+- **v0.18 — Cleaner completed cards:** once a period is confirmed taken or not, its medicines show as a compact name-only list (pill + name + status), hiding the prescription sig and "take with food / don't crush" notes. Due and upcoming periods still show full instructions where they're needed.
+
+- **v0.17 — Time-of-day headers:** upcoming doses are now labeled by when they're due — "To take this morning / this afternoon / this evening / at bedtime" — instead of a generic "To take next," while due doses stay under "To take now."
+
+- **v0.16 — Now vs Next:** the Today screen now separates doses that are **due ("To take now")** from later-in-the-day doses (**"To take next"**). Once the current period is taken or missed, remaining periods move under "To take next" instead of all reading "To take now," and the greeting stays personalized ("Good afternoon, Robert"). Also fixed the reminder screen so pills line up in a straight column instead of appearing staggered.
+
+- **v0.15 — SMART sandbox upgrades:** the real SMART on FHIR launch (OAuth 2.0 + PKCE against the SMART Health IT sandbox) now also pulls **MedicationStatement** alongside MedicationRequest (deduped), reads the **patient's name** from the Patient resource into the greeting, and derives dose **frequency from FHIR timing** (plus strength parsing). Added a **Settings → Testing tools → "Go to Connect screen"** button so the sandbox launch is easy to reach. Synthetic test patients only — no real PHI.
+
+- **v0.15 — Real SMART on FHIR sandbox connection:** the Connect screen now offers a genuine OAuth 2.0 + PKCE standalone patient launch against the public **SMART Health IT sandbox** (synthetic patients, no real PHI). It exchanges the auth code for a scoped token, fetches the patient's **MedicationRequest** resources, maps them into the reconcile list (name, RxNorm, sig, guessed schedule, food/crush guardrails), and continues into the app. Access token is kept in sessionStorage for the session only. The simulated demo path remains for offline testing. *Production (Epic/Emory) still requires app registration, backend token handling, Keychain storage, and privacy/security review.*
 
 - **v0.14 — Face ID first:** when biometric unlock is enabled, the lock screen now opens straight into a Face ID / fingerprint prompt and only falls back to the PIN pad if it fails, is cancelled, or isn't available (with an "Enter PIN instead" option always present). Still a demo stand-in; biometrics need HTTPS and are most reliable in the Safari tab / a native build.
 
